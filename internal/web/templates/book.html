@@ -1,0 +1,107 @@
+{{define "book"}}
+<section class="stack">
+  <h1>Book a lesson with {{.SchoolName}}</h1>
+  <p class="muted">Times shown in {{.Timezone}}</p>
+
+  {{if gt (len .Instructors) 1}}
+  <div class="field">
+    <span class="label">Instructor</span>
+    <div class="chips">
+      {{range .Instructors}}
+      <a class="chip{{if eq .ID $.InstructorID}} chip-on{{end}}"
+         href="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-get="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-target="#main" hx-push-url="true">{{.Name}}</a>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
+  <div class="field">
+    <span class="label">For</span>
+    <div class="chips">
+      {{range .Services}}
+      <a class="chip{{if eq .Minutes $.Minutes}} chip-on{{end}}"
+         href="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-get="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-target="#main" hx-push-url="true">
+        {{.Name}} <span class="muted">{{money .Price}}</span>
+      </a>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="month">
+        <strong>{{.MonthLabel}}</strong>
+        <span class="spacer"></span>
+        <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
+           hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
+           hx-target="#main" hx-push-url="true" aria-label="Previous month">&lsaquo;</a>
+        <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
+           hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
+           hx-target="#main" hx-push-url="true" aria-label="Next month">&rsaquo;</a>
+      </div>
+
+      <div class="month-grid" role="grid">
+        {{range .Weekdays}}<div class="dow">{{.}}</div>{{end}}
+        {{range .Days}}
+          {{if .Available}}
+            <a class="day{{if not .InMonth}} dim{{end}}{{if eq .Date $.Date}} day-on{{end}}"
+               href="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
+               hx-get="/slots?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
+               hx-target="#slots" hx-push-url="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}">{{.DayOfMonth}}</a>
+          {{else}}
+            <span class="day day-off{{if not .InMonth}} dim{{end}}" aria-disabled="true">{{.DayOfMonth}}</span>
+          {{end}}
+        {{end}}
+      </div>
+    </div>
+
+    <div class="card" id="slots">
+      {{template "slots" .}}
+    </div>
+  </div>
+</section>
+{{end}}
+
+{{/*
+  Its own template so a date click swaps only this panel. The calendar and
+  the chips above it do not re-render, which is the entire reason this is
+  htmx rather than a full page load.
+*/}}
+{{define "slots"}}
+  {{if not .Date}}
+    <p class="muted">Pick a day to see what's free.</p>
+  {{else if not .Times}}
+    <p class="label">{{formatDate .Date}}</p>
+    <p class="muted">Nothing free that day.</p>
+    {{/*
+      The waiting list exists for exactly this moment. Offered only to
+      somebody signed in, because telling them when a slot opens needs an
+      address we can prove belongs to them — a typed one would let anyone
+      subscribe a stranger.
+    */}}
+    {{if .SignedIn}}
+    <form hx-post="/waitlist" hx-target="#slots" hx-swap="innerHTML" class="stack-sm">
+      <input type="hidden" name="instructor" value="{{.InstructorID}}">
+      <input type="hidden" name="date" value="{{.Date}}">
+      <button class="btn btn-quiet" type="submit">Tell me if a time opens up</button>
+    </form>
+    {{else}}
+    <p class="muted"><a href="/login?returnTo=/book">Sign in</a> and we can tell you
+      if a time opens up that day.</p>
+    {{end}}
+  {{else}}
+    <p class="label">{{formatDate .Date}}</p>
+    <p class="muted">{{len .Times}} {{plural (len .Times) "time" "times"}} available</p>
+    <div class="times">
+      {{range .Times}}
+      <a class="time" href="/book/confirm?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&start={{$.Date}}T{{.}}">
+        {{formatTime .}}
+      </a>
+      {{end}}
+    </div>
+  {{end}}
+{{end}}

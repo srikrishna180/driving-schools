@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "name": "drive-academy-go-styles",
+  "description": "Stylesheet build only. The Go binary embeds the generated CSS, so nothing here runs in production or on the deploy host.",
+  "scripts": {
+    "css": "tailwindcss -i styles/site.src.css -o internal/web/static/site.css --minify",
+    "css:watch": "tailwindcss -i styles/site.src.css -o internal/web/static/site.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.1.18",
+    "tailwindcss": "4.1.18"
+  }
+}

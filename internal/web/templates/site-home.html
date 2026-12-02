@@ -1,0 +1,198 @@
+{{define "m-home"}}
+<main class="min-h-screen bg-white text-slate-900">
+
+  {{/* HERO.
+       The React hero autoplayed a video streamed from coverr.co — several
+       megabytes of third-party traffic before the page was usable, mostly
+       over phone data, purely decorative, and its declared fallback image
+       did not exist. A real photograph of a real student, served from this
+       binary, says more and costs 108KB. */}}
+  <section class="relative h-[70vh] min-h-[500px] overflow-hidden">
+    <img src="{{.Site.HeroImage}}" alt="" class="absolute inset-0 h-full w-full object-cover object-[38%_40%]" fetchpriority="high" width="1042" height="334">
+    <div class="absolute inset-0 bg-gradient-to-b from-black/60 via-black/50 to-black/60"></div>
+
+    <div class="relative z-10 mx-auto flex h-full max-w-6xl items-center px-4 sm:px-6 lg:px-0">
+      <div class="max-w-xl space-y-5">
+        <p class="text-sm font-bold uppercase tracking-[0.24em] text-white sm:text-base">{{.Site.HeroKicker}}</p>
+        <h1 class="text-4xl font-extrabold leading-tight text-white sm:text-5xl">{{.Site.HeroTitle}}</h1>
+        <p class="text-base leading-relaxed text-slate-100 sm:text-lg">{{.Site.HeroBody}}</p>
+        <div class="flex flex-wrap items-center gap-4 pt-2">
+          <a href="/book" class="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-base font-bold uppercase tracking-[0.18em] text-white shadow-xl hover:bg-brand-lift hover:shadow-2xl">Book a Lesson</a>
+          <a href="/packages" class="inline-flex items-center justify-center rounded-full border-2 border-white/80 px-6 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-white hover:border-white hover:bg-white/10">View Packages</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{/* PACKAGES & PRICING.
+       Every price and slug comes from config.School, so a card and the
+       checkout behind it cannot disagree. They did: the React page listed
+       slugs the booking app had never heard of. */}}
+  <section class="bg-white py-14 sm:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-0">
+      <div class="text-center">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Packages &amp; Pricing</h2>
+        <p class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Simple pricing that grows with you</p>
+      </div>
+
+      <div class="mt-10 grid gap-6 sm:grid-cols-3">
+        {{range .Featured}}
+        <article class="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-lg transition-shadow hover:shadow-2xl">
+          {{if .Badge}}<span class="self-start rounded-full bg-brand px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white">{{.Badge}}</span>{{end}}
+          <p class="mt-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{.Name}}</p>
+          <p class="mt-1 text-xs text-slate-600">{{.Blurb}}</p>
+          <p class="mt-3 text-3xl font-bold text-slate-900">{{money .Price}}</p>
+          <ul class="mt-4 flex-1 space-y-2 text-sm text-slate-700">
+            {{range .Includes}}<li class="flex items-start gap-2"><span class="text-brand">✓</span><span>{{.}}</span></li>{{end}}
+          </ul>
+          <a href="{{.Href}}" class="mt-5 inline-flex items-center justify-center rounded-full bg-brand px-6 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-md hover:bg-brand-lift hover:shadow-lg">{{.CTA}}</a>
+        </article>
+        {{end}}
+      </div>
+
+      {{with .Headline}}
+      <div class="mt-10 overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 to-white shadow-lg">
+        <div class="px-5 py-6 sm:flex sm:items-center sm:justify-between sm:px-8">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{.Name}}</p>
+            <p class="mt-1 text-3xl font-bold text-slate-900">{{money .Price}}</p>
+            <ul class="mt-3 space-y-1 text-sm text-slate-700">
+              {{range .Includes}}<li>✓ {{.}}</li>{{end}}
+            </ul>
+          </div>
+          <div class="mt-4 sm:mt-0">
+            <a href="{{.Href}}" class="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">{{.CTA}}</a>
+          </div>
+        </div>
+      </div>
+      {{end}}
+    </div>
+  </section>
+
+  {{/* OUR SERVICES */}}
+  <section class="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 py-14 sm:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-0">
+      <div class="text-center">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-brand-warm">Our Services</h2>
+        <p class="mt-2 text-2xl font-bold text-white sm:text-3xl">Everything you need to get your licence</p>
+      </div>
+
+      <div class="mt-8 grid gap-6 sm:grid-cols-3">
+        {{range .Site.Services}}
+        <a href="{{.Href}}" class="group flex flex-col rounded-3xl border border-slate-700/50 bg-slate-800/50 p-6 text-left shadow-xl backdrop-blur-sm transition-all hover:-translate-y-1 hover:border-brand/50 hover:bg-slate-800 hover:shadow-2xl">
+          <p class="text-base font-bold text-white">{{.Title}}</p>
+          <p class="mt-3 text-sm leading-relaxed text-slate-300 sm:text-[15px]">{{.Body}}</p>
+          <span class="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-brand-warm transition-all group-hover:gap-2 group-hover:text-brand-lift">
+            Learn more
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+          </span>
+        </a>
+        {{end}}
+      </div>
+    </div>
+  </section>
+
+  {{/* WHY CHOOSE US + VIDEO */}}
+  <section class="bg-[#f5f7fb] py-14 sm:py-16">
+    <div class="mx-auto flex max-w-6xl flex-col gap-10 px-4 sm:px-6 lg:flex-row lg:px-0">
+      <div class="w-full lg:w-[52%]">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Why Choose Us</h2>
+        <p class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Confidence on the road starts here</p>
+
+        <div class="mt-6 grid gap-5">
+          {{range .Site.Features}}
+          <div>
+            <p class="text-sm font-semibold text-slate-900">{{.Title}}</p>
+            <p class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-[13px]">{{.Body}}</p>
+          </div>
+          {{end}}
+        </div>
+      </div>
+
+      {{/* The React version slid this in on an IntersectionObserver. Here it
+           is simply present: the animation cost a script and hid the card
+           from anyone who scrolled past quickly. */}}
+      <div class="w-full lg:w-[48%]">
+        <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.16)]">
+          <a href="{{.HeroWatch}}" target="_blank" rel="noopener noreferrer" class="group relative block aspect-video w-full overflow-hidden bg-slate-900">
+            <img src="{{.HeroThumb}}" alt="Drive Academy training video" class="h-full w-full object-cover transition-transform group-hover:scale-105" loading="lazy" width="640" height="360">
+            <div class="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/40">
+              <div class="flex h-20 w-20 items-center justify-center rounded-full bg-brand shadow-2xl transition-transform group-hover:scale-110">
+                <svg class="ml-1 h-9 w-9 text-white" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              </div>
+            </div>
+            <div class="absolute bottom-3 right-3 rounded bg-black/80 px-2 py-1 text-xs font-semibold text-white">Watch Video</div>
+          </a>
+          <div class="bg-slate-50 px-4 py-3">
+            <p class="text-xs font-semibold text-slate-700">Watch: Complete Ipswich Test Route Guide – 30min walkthrough with expert tips</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{/* ABOUT + INSTRUCTORS */}}
+  <section class="bg-white py-14 sm:py-20">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-0">
+      <div class="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50/70 shadow-[0_24px_80px_rgba(15,23,42,0.10)]">
+        <div class="grid gap-10 border-b border-slate-200/70 bg-gradient-to-r from-white via-slate-50 to-white px-6 py-8 sm:px-10 sm:py-10 lg:grid-cols-[1.4fr_1.2fr]">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">About {{.Site.Name}}</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Designed to get you behind the wheel, safely</h2>
+            <p class="mt-3 text-sm leading-relaxed text-slate-700 sm:text-[15px]">
+              From the moment you book your lesson and with over 20 years&apos; instructing experience
+              combined, {{.Site.Name}} recognises and understands the need for safe driving. Feel safe and
+              secure with {{.Site.Name}} and book with one of our friendly instructors today.
+            </p>
+
+            <div class="mt-5 flex flex-wrap items-center gap-4">
+              <a href="/instructors" class="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white hover:bg-slate-800">Meet our instructors</a>
+              <p class="text-xs text-slate-500">Accredited, patient and focused on building confident drivers.</p>
+            </div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="rounded-2xl bg-white px-5 py-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Experience</p>
+              <p class="mt-1 text-xl font-semibold text-slate-900">20+ years</p>
+              <p class="mt-1 text-xs text-slate-600">Combined instructor experience helping Brisbane learners pass first time.</p>
+            </div>
+            <div class="rounded-2xl bg-white px-5 py-4 shadow-sm">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Rating</p>
+              <p class="mt-1 text-xl font-semibold text-slate-900">{{printf "%.1f" .Site.Rating}} out of 5</p>
+              <p class="mt-1 text-xs text-slate-600">From {{.Site.Reviews}} reviews by learners who trained with us.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 pb-6 pt-5 sm:px-6 sm:pb-8 sm:pt-6">
+          <p class="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Your instructor team</p>
+          <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {{range .Site.Instructors}}
+            <div class="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-center">
+              <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700">{{initial .Name}}</div>
+              <p class="mt-3 text-sm font-semibold text-slate-900">{{.Name}}</p>
+              <p class="text-xs text-slate-500">{{.Kind}}</p>
+            </div>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {{/* CTA STRIP */}}
+  <section class="bg-slate-950 py-10 sm:py-12">
+    <div class="mx-auto max-w-6xl px-4 lg:px-0">
+      <div class="flex flex-col items-center justify-between gap-4 rounded-3xl bg-slate-100 px-6 py-6 text-center text-slate-900 shadow-[0_18px_60px_rgba(15,23,42,0.45)] sm:flex-row sm:px-8 sm:text-left">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Ready to start driving?</p>
+          <p class="mt-1 text-base font-semibold sm:text-lg">Book your first lesson today and get on the road sooner.</p>
+        </div>
+        <a href="/book" class="inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-sm hover:bg-slate-800">Book Now</a>
+      </div>
+    </div>
+  </section>
+
+</main>
+{{end}}

@@ -1,0 +1,172 @@
+package web
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/srikrishna180/driving-schools/internal/auth"
+	"github.com/srikrishna180/driving-schools/internal/hx"
+)
+
+// Signing in.
+//
+// Identity always comes from the session, never from the request body. An
+// endpoint that trusts a posted user id lets any signed-in person act as
+// somebody else, which is a bug this app has already had once.
+
+type loginView struct {
+	Title      string
+	SchoolName string
+	Error      string
+	Email      string
+	ReturnTo   string
+	// Google mirrors whether the provider is configured, so the page never
+	// shows a button that cannot work.
+	Google bool
+}
+
+func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.sessions.FromRequest(r); err == nil {
+		hx.SeeOther(w, r, "/dashboard")
+		return
+	}
+	_, schoolName, _, _ := s.tenant()
+	render(w, r, "login", loginView{
+		Title:      "Log in",
+		SchoolName: schoolName,
+		ReturnTo:   r.URL.Query().Get("returnTo"),
+		Google:     s.google != nil,
+	})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
+	password := r.FormValue("password")
+	returnTo := safeReturnTo(r.FormValue("returnTo"))
+
+	_, schoolName, _, _ := s.tenant()
+	reject := func(msg string) {
+		// Deliberately the same message whether the address is unknown or
+		// the password is wrong. Saying which would turn this form into a
+		// way to discover who has an account.
+		renderNamed(w, r, "login-form", loginView{
+			SchoolName: schoolName, Error: msg, Email: email,
+			ReturnTo: returnTo, Google: s.google != nil,
+		}, http.StatusUnauthorized)
+	}
+
+	if email == "" || password == "" {
+		reject("Enter your email address and password.")
+		return
+	}
+
+	// Throttled per address: without this the form is an offline password
+	// guesser with unlimited attempts.
+	if !s.loginLimiter.allow(email, s.now()) {
+		reject("Too many attempts. Please wait a minute and try again.")
+		return
+	}
+
+	var userID, stored string
+	err := s.db.QueryRow(`
+		SELECT u.id, a.password
+		FROM user u JOIN account a ON a.user_id = u.id
+		WHERE lower(u.email) = ? AND a.provider_id = 'credential'
+		  AND a.password IS NOT NULL`, email,
+	).Scan(&userID, &stored)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		// Hash anyway, against a throwaway value. Returning immediately for
+		// an unknown address makes the response measurably faster, and that
+		// timing difference is itself an account-existence oracle.
+		auth.VerifyPassword("0000000000000000000000000000000f:"+strings.Repeat("0", 128), password)
+		reject("That email or password isn't right.")
+		return
+	}
+	if err != nil {
+		fail(w, r, http.StatusInternalServerError, "Couldn't sign you in just now.")
+		return
+	}
+
+	if !auth.VerifyPassword(stored, password) {
+		reject("That email or password isn't right.")
+		return
+	}
+
+	if err := s.sessions.Create(w, userID); err != nil {
+		fail(w, r, http.StatusInternalServerError, "Couldn't start your session.")
+		return
+	}
+	s.loginLimiter.reset(email)
+
+	hx.SeeOther(w, r, returnTo)
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	s.sessions.Destroy(w, r)
+	// Signing out lands on the booking page, not the login form: dropping
+	// someone on a login page reads as "sign in again", the opposite of
+	// what they asked for.
+	hx.SeeOther(w, r, "/book")
+}
+
+// safeReturnTo keeps a post-login redirect inside this site.
+//
+// An open redirect here is a phishing primitive: a link that logs someone in
+// and then lands them on a lookalike site carries this app's credibility.
+func safeReturnTo(v string) string {
+	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") {
+		// "/" rather than a fixed page: home routes by role, so a learner
+		// lands on their bookings and staff on the dashboard.
+		return "/"
+	}
+	return v
+}
+
+/* ------------------------------------------------------------ throttling */
+
+// limiter counts recent failures per key, in memory.
+//
+// In memory is the right scope here: this app runs as one process against
+// one SQLite file, so there is nowhere else for the count to live, and a
+// restart clearing it is an acceptable cost.
+type limiter struct {
+	mu       sync.Mutex
+	attempts map[string][]time.Time
+	max      int
+	window   time.Duration
+}
+
+func newLimiter(max int, window time.Duration) *limiter {
+	return &limiter{attempts: map[string][]time.Time{}, max: max, window: window}
+}
+
+func (l *limiter) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	cutoff := now.Add(-l.window)
+	kept := l.attempts[key][:0]
+	for _, t := range l.attempts[key] {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+
+	if len(kept) >= l.max {
+		l.attempts[key] = kept
+		return false
+	}
+	l.attempts[key] = append(kept, now)
+	return true
+}
+
+func (l *limiter) reset(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.attempts, key)
+}

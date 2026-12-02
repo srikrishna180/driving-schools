@@ -1,0 +1,142 @@
+{{define "confirm"}}
+<section class="narrow stack">
+  <h1>Confirm your lesson</h1>
+  <div class="card stack-sm">
+    <div class="row"><span class="grow">When</span><strong>{{formatDateTime .Start}}</strong></div>
+    <div class="row"><span class="grow">With</span><span>{{.InstructorName}}</span></div>
+    <div class="row"><span class="grow">Length</span><span>{{.Minutes}} min</span></div>
+    <div class="row"><span class="grow">Price</span><strong>{{money .Price}}</strong></div>
+  </div>
+  <div id="checkout">{{template "confirm-form" .}}</div>
+</section>
+{{end}}
+
+{{/*
+  Its own template so a validation failure swaps only this, keeping what the
+  person typed. Re-rendering the page would clear a form they just filled in.
+*/}}
+{{define "confirm-form"}}
+{{if .SignedIn}}
+  {{if gt .Credit 0.0}}
+  <div class="card stack-sm">
+    <div class="row"><span class="grow">Account credit</span><span>{{money .Credit}}</span></div>
+    <div class="row"><span class="grow">Credit used</span><span>−{{money .CreditToUse}}</span></div>
+    <div class="row"><span class="grow"><strong>Due now</strong></span>
+      <strong>{{money .DueNow}}</strong></div>
+  </div>
+  {{end}}
+{{end}}
+
+<form class="card stack" method="post"
+      action="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}"
+      hx-post="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}"
+      hx-target="#checkout" hx-swap="innerHTML">
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{if .SavedDetails}}
+  <div class="row">
+    <span class="grow muted">{{.Name}} · {{.Phone}}{{if .Address}}<br>{{.Address}}{{end}}</span>
+    <a class="muted" href="/my-account">Change</a>
+  </div>
+  <input type="hidden" name="name" value="{{.Name}}">
+  <input type="hidden" name="email" value="{{.Email}}">
+  <input type="hidden" name="phone" value="{{.Phone}}">
+  <input type="hidden" name="address" value="{{.Address}}">
+  <button class="btn" type="submit">
+    {{if gt .DueNow 0.0}}Continue to payment{{else}}Confirm — paid with credit{{end}}
+  </button>
+</form>
+{{else}}
+  <label class="stack-sm"><span class="label">Your name</span>
+    <input class="input" name="name" value="{{.Name}}" autocomplete="name" required></label>
+
+  <label class="stack-sm"><span class="label">Email</span>
+    <input class="input" type="email" name="email" value="{{.Email}}"
+           autocomplete="email" required></label>
+
+  {{/* Not optional: the school rings people when plans change. */}}
+  <label class="stack-sm"><span class="label">Mobile</span>
+    <input class="input" type="tel" name="phone" value="{{.Phone}}"
+           autocomplete="tel" required></label>
+
+  {{if .NeedsAddress}}
+  <label class="stack-sm"><span class="label">Where should we collect you?</span>
+    <textarea class="input" name="address" rows="2"
+              autocomplete="street-address" required>{{.Address}}</textarea></label>
+  {{end}}
+
+  <button class="btn" type="submit">
+    {{if and .SignedIn (le .DueNow 0.0)}}Confirm — paid with credit{{else}}Continue to payment{{end}}
+  </button>
+</form>
+{{end}}
+{{end}}
+
+{{define "confirm-pay"}}
+<div class="card stack">
+  <h2>Payment</h2>
+  <div id="payment-element"></div>
+  <button class="btn" id="pay" type="button">Pay {{money .Price}}</button>
+  <p class="muted" id="pay-error" role="alert"></p>
+</div>
+
+{{/*
+  The one piece of JavaScript in the app. Stripe's Payment Element cannot be
+  rendered server-side — it mounts an iframe so card details never touch
+  this origin, which is the entire point of using it.
+*/}}
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+  (function () {
+    var stripe = Stripe({{.PublishableKey}});
+    var elements = stripe.elements({ clientSecret: {{.ClientSecret}} });
+    elements.create('payment', {
+      // Wallets first: Apple Pay and Google Pay are one tap against a card
+      // form's dozen fields.
+      paymentMethodOrder: ['apple_pay', 'google_pay', 'card']
+    }).mount('#payment-element');
+
+    document.getElementById('pay').addEventListener('click', function () {
+      var btn = this;
+      btn.disabled = true;
+      stripe.confirmPayment({
+        elements: elements,
+        confirmParams: { return_url: window.location.origin + '/booking/thanks' }
+      }).then(function (res) {
+        if (res.error) {
+          document.getElementById('pay-error').textContent = res.error.message;
+          btn.disabled = false;
+        }
+      });
+    });
+  })();
+</script>
+{{end}}
+
+{{define "guest-booking"}}
+<section class="narrow stack">
+  <h1>Your lesson</h1>
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  <div class="card stack-sm">
+    <div class="row"><span class="grow">When</span>
+      <strong>{{formatDateTime .Booking.StartTime}}</strong></div>
+    <div class="row"><span class="grow">Name</span><span>{{.Booking.ClientName}}</span></div>
+    {{if .Booking.Address}}
+    <div class="row"><span class="grow">Where</span><span>{{.Booking.Address}}</span></div>
+    {{end}}
+    <div class="row"><span class="grow">Paid</span><strong>{{money .Booking.Price}}</strong></div>
+    <div class="row"><span class="grow">Status</span>
+      <span class="pill{{if eq .Booking.Status "confirmed"}} pill-good{{end}}">{{.Booking.Status}}</span></div>
+  </div>
+
+  {{if .CanCancel}}
+  <form class="card stack-sm" method="post" action="/booking/{{.Booking.ID}}/cancel">
+    <p class="muted">Need to cancel? {{.Policy}}</p>
+    <button class="btn btn-quiet" type="submit"
+            hx-confirm="Cancel this lesson?">Cancel this lesson</button>
+  </form>
+  {{end}}
+</section>
+{{end}}

@@ -1,0 +1,212 @@
+{{define "availability"}}
+<section class="stack">
+
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+
+  {{/*
+    Nothing has been written at this point. Time off only hides future
+    slots — it cancels nothing — so saving it silently would leave every
+    one of these customers turning up to a closed school.
+  */}}
+  {{if .Clashes}}
+  <div class="card stack note-warn">
+    <h2>These lessons are already booked</h2>
+    <p class="muted">Time off doesn't cancel anything on its own. Choose what happens.</p>
+    <div class="rows">
+      {{range .Clashes}}
+      <div class="row">
+        <span class="grow">{{formatDateTime .StartTime}} — {{.ClientName}}</span>
+        <span class="muted">{{money .Price}}</span>
+      </div>
+      {{end}}
+    </div>
+    <div class="actions">
+      <form method="post" action="/availability" hx-post="/availability" hx-target="#main">
+        <input type="hidden" name="intent" value="cancel_clashing">
+        <input type="hidden" name="date" value="{{.Pending.Date}}">
+        <input type="hidden" name="untilDate" value="{{.Pending.UntilDate}}">
+        <input type="hidden" name="reason" value="{{.Pending.Reason}}">
+        <button class="btn" type="submit">Cancel them and credit everyone</button>
+      </form>
+      <form method="post" action="/availability" hx-post="/availability" hx-target="#main">
+        <input type="hidden" name="intent" value="add_time_off">
+        <input type="hidden" name="confirmed" value="1">
+        <input type="hidden" name="allDay" value="1">
+        <input type="hidden" name="date" value="{{.Pending.Date}}">
+        <input type="hidden" name="untilDate" value="{{.Pending.UntilDate}}">
+        <input type="hidden" name="reason" value="{{.Pending.Reason}}">
+        <button class="btn btn-quiet" type="submit">Keep them — I'll sort it out</button>
+      </form>
+    </div>
+  </div>
+  {{end}}
+
+  <h1>Working week</h1>
+  <form class="card stack" method="post" action="/availability"
+        hx-post="/availability" hx-target="#main">
+    <input type="hidden" name="intent" value="save_week">
+    <div class="rows">
+      {{range .Week}}
+      <div class="row day-row">
+        <label class="grow">
+          <input type="checkbox" name="working-{{.DayOfWeek}}" {{if .Working}}checked{{end}}>
+          {{.Name}}
+        </label>
+        <span class="muted">from</span>
+        <input class="time-input" type="time" name="start-{{.DayOfWeek}}" value="{{.StartTime}}">
+        <span class="muted">to</span>
+        <input class="time-input" type="time" name="end-{{.DayOfWeek}}" value="{{.EndTime}}">
+        <select class="time-input" name="slot-{{.DayOfWeek}}" aria-label="Slot length">
+          {{$slot := .SlotMinutes}}
+          {{range $.SlotLengths}}
+          <option value="{{.}}" {{if eq . $slot}}selected{{end}}>{{.}} min</option>
+          {{end}}
+        </select>
+        <label class="muted">
+          <input type="checkbox" name="break-{{.DayOfWeek}}" {{if .HasBreak}}checked{{end}}> break
+        </label>
+        <input class="time-input" type="time" name="break-start-{{.DayOfWeek}}" value="{{.BreakStart}}">
+        <input class="time-input" type="time" name="break-end-{{.DayOfWeek}}" value="{{.BreakEnd}}">
+      </div>
+      {{end}}
+    </div>
+    <button class="btn" type="submit">Save working week</button>
+    <p class="muted">Unticked days show as fully booked. Tick <strong>break</strong> to close
+      the middle of a day — lunch, the school run.</p>
+  </form>
+
+  <div class="cols">
+    <div class="card stack">
+      <h2>Time off</h2>
+      <form class="stack-sm" method="post" action="/availability"
+            hx-post="/availability" hx-target="#main">
+        <input type="hidden" name="intent" value="add_time_off">
+        <label class="muted">First day
+          <input class="input" type="date" name="date" required></label>
+        <label class="muted">Last day (optional)
+          <input class="input" type="date" name="untilDate"></label>
+        <label class="muted"><input type="checkbox" name="allDay" checked> Off the whole day</label>
+        <div class="pair">
+          <input class="time-input" type="time" name="startTime" aria-label="From">
+          <input class="time-input" type="time" name="endTime" aria-label="To">
+        </div>
+        <input class="input" type="text" name="reason" placeholder="Reason (optional)">
+        <button class="btn" type="submit">Add time off</button>
+      </form>
+
+      {{if not .TimeOff}}<p class="muted">No time off booked.</p>{{else}}
+      <div class="rows">
+        {{range .TimeOff}}
+        <div class="row">
+          <span class="grow">{{formatDate .Date}}{{if .UntilDate}} to {{formatDate .UntilDate}}{{end}}
+            {{if not .AllDay}}<span class="muted">{{formatTime .StartTime}}–{{formatTime .EndTime}}</span>{{end}}
+            {{if .Note}}<span class="muted">· {{.Note}}</span>{{end}}</span>
+          <form hx-post="/availability" hx-target="#main">
+            <input type="hidden" name="intent" value="remove">
+            <input type="hidden" name="kind" value="timeoff">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="btn btn-quiet" type="submit">Remove</button>
+          </form>
+        </div>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+
+    <div class="card stack">
+      <h2>Extra hours</h2>
+      <p class="muted">Opens up time the working week doesn't cover — a one-off Sunday,
+        or a late finish. Time off still wins over it.</p>
+      <form class="stack-sm" method="post" action="/availability"
+            hx-post="/availability" hx-target="#main">
+        <input type="hidden" name="intent" value="add_extra">
+        <label class="muted">First day
+          <input class="input" type="date" name="date" required></label>
+        <label class="muted">Last day (optional)
+          <input class="input" type="date" name="untilDate"></label>
+        <div class="pair">
+          <input class="time-input" type="time" name="startTime" required aria-label="From">
+          <input class="time-input" type="time" name="endTime" required aria-label="To">
+        </div>
+        <input class="input" type="text" name="note" placeholder="Note (optional)">
+        <button class="btn" type="submit">Add extra hours</button>
+      </form>
+
+      {{if not .ExtraHours}}<p class="muted">No extra hours added.</p>{{else}}
+      <div class="rows">
+        {{range .ExtraHours}}
+        <div class="row">
+          <span class="grow">{{formatDate .Date}}{{if .UntilDate}} to {{formatDate .UntilDate}}{{end}}
+            <span class="muted">{{formatTime .StartTime}}–{{formatTime .EndTime}}</span></span>
+          <form hx-post="/availability" hx-target="#main">
+            <input type="hidden" name="intent" value="remove">
+            <input type="hidden" name="kind" value="extra">
+            <input type="hidden" name="id" value="{{.ID}}">
+            <button class="btn btn-quiet" type="submit">Remove</button>
+          </form>
+        </div>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card stack">
+    <h2>Block time from your own calendar</h2>
+    {{if .ConnectedURL}}
+      <p class="muted">Connected. {{.BusyCount}} busy {{plural .BusyCount "period" "periods"}}
+        are blocking bookings.
+        {{if .LastSyncedAt}}Last checked {{.LastSyncedAt}}.{{end}}</p>
+
+      {{if .LastError}}
+      <div class="note note-bad" role="alert">
+        Last sync failed: {{.LastError}}. The times already imported are still blocking.
+      </div>
+      {{end}}
+
+      {{if gt .SkippedRecurring 0}}
+      {{/* Said plainly rather than implying the import is complete — a
+           missed monthly commitment is a double booking waiting to happen. */}}
+      <div class="note note-warn">
+        {{.SkippedRecurring}} repeating {{plural .SkippedRecurring "event" "events"}}
+        couldn't be read, so {{plural .SkippedRecurring "it isn't" "they aren't"}}
+        blocking anything. Monthly and yearly repeats aren't supported.
+      </div>
+      {{end}}
+
+      <div class="actions">
+        <form hx-post="/availability" hx-target="#main">
+          <input type="hidden" name="intent" value="sync_calendar">
+          <button class="btn btn-quiet" type="submit">Check for changes</button>
+        </form>
+        <form hx-post="/availability" hx-target="#main">
+          <input type="hidden" name="intent" value="disconnect_calendar">
+          <button class="btn btn-quiet" type="submit"
+                  hx-confirm="Disconnect this calendar? Those times become bookable again.">
+            Disconnect</button>
+        </form>
+      </div>
+    {{else}}
+      <p class="muted">Paste the secret address of your own calendar and anything in it
+        will stop people booking over you. Google, Apple and Outlook all provide one.</p>
+      <form class="stack-sm" method="post" action="/availability"
+            hx-post="/availability" hx-target="#main">
+        <input type="hidden" name="intent" value="connect_calendar">
+        <input class="input" type="url" name="feedUrl" required
+               placeholder="https://calendar.google.com/calendar/ical/.../basic.ics">
+        <button class="btn" type="submit">Connect calendar</button>
+      </form>
+    {{end}}
+  </div>
+
+  <div class="card stack">
+    <h2>Put these bookings in your calendar</h2>
+    <p class="muted">Subscribe to this address in Google, Apple or Outlook.
+      <strong>Keep it private</strong> — anyone with it can see this schedule.</p>
+    <input class="input" type="text" readonly value="{{.FeedURL}}"
+           onclick="this.select()" aria-label="Calendar feed address">
+    <p class="muted">Calendars refresh on their own schedule — Google can take a few hours.</p>
+  </div>
+</section>
+{{end}}

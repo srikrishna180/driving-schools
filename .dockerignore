@@ -1,0 +1,10 @@
+# Keep the build context small and the image free of anything local.
+.git
+.gitignore
+*_test.go
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.DS_Store

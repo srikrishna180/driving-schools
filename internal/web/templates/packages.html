@@ -1,0 +1,82 @@
+{{define "packages"}}
+<section class="stack">
+  <h1>Packages</h1>
+  <p class="muted">Buy hours up front at a discount. Credit never expires and is used
+    automatically next time you book.</p>
+
+  {{if .SignedIn}}{{if gt .Credit 0.0}}
+  <div class="card row">
+    <span class="grow">Your credit</span><strong>{{money .Credit}}</strong>
+  </div>
+  {{end}}{{end}}
+
+  <div class="cols-3">
+    {{range .Packages}}
+    <div class="card stack-sm">
+      <h2>{{.Name}}</h2>
+      <p class="muted">{{.Blurb}}</p>
+      <div class="row">
+        <span class="grow"><strong>{{money .Price}}</strong></span>
+        {{if gt .Saving 0.0}}
+        <span class="pill pill-good">{{money .CreditValue}} of credit</span>
+        {{end}}
+      </div>
+      <ul class="plain">{{range .Includes}}<li>{{.}}</li>{{end}}</ul>
+      {{if .Note}}<p class="muted">{{.Note}}</p>{{end}}
+      <a class="btn center" href="/packages/{{.Slug}}">Buy this</a>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+{{define "buy"}}
+<section class="narrow stack">
+  <h1>{{.Package.Name}}</h1>
+
+  <div class="card stack-sm">
+    <div class="row"><span class="grow">You pay</span><strong>{{money .Package.Price}}</strong></div>
+    <div class="row"><span class="grow">Credit you get</span>
+      <strong>{{money .Package.CreditValue}}</strong></div>
+    {{if gt .Package.Saving 0.0}}
+    <div class="row"><span class="grow">You save</span>
+      <span class="pill pill-good">{{money .Package.Saving}}</span></div>
+    {{end}}
+  </div>
+
+  {{if .Error}}
+    <div class="note note-bad" role="alert">{{.Error}}</div>
+  {{else}}
+  <div class="card stack">
+    <div id="payment-element"></div>
+    <button class="btn" id="pay" type="button">Pay {{money .Package.Price}}</button>
+    <p class="muted" id="pay-error" role="alert"></p>
+  </div>
+
+  <script src="https://js.stripe.com/v3/"></script>
+  <script>
+    (function () {
+      var stripe = Stripe({{.PublishableKey}});
+      var elements = stripe.elements({ clientSecret: {{.ClientSecret}} });
+      elements.create('payment', {
+        paymentMethodOrder: ['apple_pay', 'google_pay', 'card']
+      }).mount('#payment-element');
+
+      document.getElementById('pay').addEventListener('click', function () {
+        var btn = this;
+        btn.disabled = true;
+        stripe.confirmPayment({
+          elements: elements,
+          confirmParams: { return_url: window.location.origin + '/my-bookings' }
+        }).then(function (res) {
+          if (res.error) {
+            document.getElementById('pay-error').textContent = res.error.message;
+            btn.disabled = false;
+          }
+        });
+      });
+    })();
+  </script>
+  {{end}}
+</section>
+{{end}}

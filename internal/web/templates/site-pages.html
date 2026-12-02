@@ -1,0 +1,295 @@
+{{define "m-lessons"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-0">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Lessons</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Manual and automatic lessons across Brisbane</h1>
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+      Free pick-up and drop-off, accredited instructors, and lessons paced to you.
+    </p>
+
+    <div class="mt-10 grid gap-10 lg:grid-cols-2 lg:items-start">
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Lesson prices</h2>
+        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {{range .Prices}}
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3.5 last:border-b-0">
+            <span class="text-sm font-semibold text-slate-900">{{.Name}}</span>
+            <span class="tabular text-sm font-bold text-slate-900">{{if .From}}from {{end}}{{money .Price}}</span>
+          </div>
+          {{end}}
+        </div>
+        <p class="mt-3 text-xs text-slate-500">Prices are per lesson and vary a little by instructor. The packages below work out cheaper per hour.</p>
+        <a href="/book" class="mt-6 inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">Book a Lesson</a>
+      </div>
+
+      <img src="{{.Site.LessonImage}}" alt="A learner driver during a lesson" width="1400" height="933" loading="lazy" class="w-full rounded-3xl border border-slate-200 object-cover shadow-lg">
+    </div>
+  </div>
+
+  <section class="bg-[#f5f7fb] py-14 sm:py-16">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-0">
+      <div class="text-center">
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Packages</h2>
+        <p class="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Buy a block and pay less per hour</p>
+      </div>
+
+      <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {{range .Packages}}
+        <article class="flex flex-col rounded-3xl border border-slate-200 bg-white p-6 shadow-lg transition-shadow hover:shadow-2xl">
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{{.Name}}</p>
+          <p class="mt-1 text-xs text-slate-600">{{.Blurb}}</p>
+          <p class="mt-3 text-3xl font-bold text-slate-900">{{money .Price}}</p>
+          {{if gt .Saving 0.0}}<p class="mt-1 text-xs font-semibold text-brand">Save {{money .Saving}}</p>{{end}}
+          <ul class="mt-4 flex-1 space-y-2 text-sm text-slate-700">
+            {{range .Includes}}<li class="flex items-start gap-2"><span class="text-brand">✓</span><span>{{.}}</span></li>{{end}}
+          </ul>
+          {{if .Note}}<p class="mt-3 text-xs leading-relaxed text-slate-500">{{.Note}}</p>{{end}}
+          <a href="/packages/{{.Slug}}" class="mt-5 inline-flex items-center justify-center rounded-full bg-brand px-6 py-3 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-md hover:bg-brand-lift hover:shadow-lg">Buy Now</a>
+        </article>
+        {{end}}
+      </div>
+    </div>
+  </section>
+</main>
+{{end}}
+
+{{define "m-instructors"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-0">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Our team</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Accredited instructors, 20+ years between them</h1>
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+      Patient, accredited and focused on building confident drivers. Male and female instructors are
+      available — say which you'd prefer when you book.
+    </p>
+
+    <div class="mt-10 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {{range .Site.Instructors}}
+      <div class="flex flex-col items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 py-5 text-center">
+        <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-200 text-sm font-semibold text-slate-700">{{initial .Name}}</div>
+        <p class="mt-3 text-sm font-semibold text-slate-900">{{.Name}}</p>
+        <p class="text-xs text-slate-500">{{.Kind}}</p>
+      </div>
+      {{end}}
+    </div>
+
+    <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {{range .Site.Features}}
+      <div class="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm">
+        <p class="text-sm font-semibold text-slate-900">{{.Title}}</p>
+        <p class="mt-2 text-xs leading-relaxed text-slate-600">{{.Body}}</p>
+      </div>
+      {{end}}
+    </div>
+
+    <a href="/book" class="mt-10 inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">Book with one of our instructors</a>
+  </div>
+</main>
+{{end}}
+
+{{define "m-testimonials"}}
+<main class="min-h-screen bg-[#f5f7fb]">
+  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <h1 class="text-2xl font-bold tracking-tight text-slate-900">What our learners say</h1>
+    <p class="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+      <span class="flex items-center gap-0.5 text-star" aria-hidden="true">{{stars 5}}</span>
+      {{printf "%.1f" .Site.Rating}} out of 5, from {{.Site.Reviews}} reviews.
+    </p>
+
+    <div class="mt-6 grid gap-4">
+      {{range .Site.Testimonials}}
+      <article class="flex gap-4 rounded-2xl bg-white px-4 py-4 shadow-sm ring-1 ring-slate-100 sm:px-5 sm:py-5">
+        <div class="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-semibold text-slate-400 sm:h-12 sm:w-12">{{initial .Name}}</div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm font-semibold text-slate-900">{{.Name}}</p>
+            <span class="flex items-center gap-0.5 text-star" aria-label="{{.Rating}} out of 5">{{stars .Rating}}</span>
+          </div>
+          <p class="mt-2 text-sm leading-relaxed text-slate-700">{{.Text}}</p>
+        </div>
+      </article>
+      {{end}}
+    </div>
+  </div>
+</main>
+{{end}}
+
+{{define "m-service-areas"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-0">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Service areas</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Where we pick up</h1>
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+      We collect learners from across Brisbane and Logan. If your suburb isn't listed, call us
+      anyway — we often travel a little further.
+    </p>
+
+    <div class="mt-8 grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+      {{range .Site.SuburbColumns 4}}
+      <ul class="space-y-2">
+        {{range .}}<li class="text-sm text-slate-700">{{.}}</li>{{end}}
+      </ul>
+      {{end}}
+    </div>
+  </div>
+
+  <section class="bg-[#f5f7fb] py-14 sm:py-16">
+    <div class="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:px-0">
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Opening hours</h2>
+        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {{range .Site.Hours}}
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3 last:border-b-0">
+            <span class="text-sm font-semibold text-slate-900">{{.Day}}</span>
+            <span class="text-sm text-slate-600">{{.Hours}}</span>
+          </div>
+          {{end}}
+        </div>
+      </div>
+
+      <div>
+        <h2 class="text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">Contact us</h2>
+        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">
+            <span class="text-sm font-semibold text-slate-900">Phone</span>
+            <a href="tel:{{.Site.PhoneDigits}}" class="text-sm font-semibold text-brand hover:underline">{{.Site.Phone}}</a>
+          </div>
+          <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">
+            <span class="text-sm font-semibold text-slate-900">Email</span>
+            <a href="mailto:{{.Site.Email}}" class="truncate text-sm text-brand hover:underline">{{.Site.Email}}</a>
+          </div>
+          <div class="flex items-center justify-between gap-4 px-5 py-3">
+            <span class="text-sm font-semibold text-slate-900">Area</span>
+            <span class="text-sm text-slate-600">{{.Site.Suburb}}, {{.Site.Region}}</span>
+          </div>
+        </div>
+        <a href="/book" class="mt-6 inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">Book a Lesson</a>
+      </div>
+    </div>
+  </section>
+</main>
+{{end}}
+
+{{define "m-videos"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-0">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Videos</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Mock tests, test routes and tips</h1>
+    <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+      Filmed with real learners on real Brisbane test routes. They open on YouTube.
+    </p>
+
+    {{range .Site.VideoCategories}}
+    <h2 class="mt-12 text-sm font-semibold uppercase tracking-[0.18em] text-slate-500">{{.}}</h2>
+    <div class="mt-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {{range $.Site.VideosIn .}}
+      <a href="{{.Watch}}" target="_blank" rel="noreferrer" class="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-xl">
+        <span class="relative block aspect-video w-full overflow-hidden bg-slate-900">
+          <img src="{{.Thumb}}" alt="" width="480" height="360" loading="lazy" class="h-full w-full object-cover transition-transform group-hover:scale-105">
+          <span class="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors group-hover:bg-black/40">
+            <span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand shadow-xl transition-transform group-hover:scale-110">
+              <svg class="ml-0.5 h-6 w-6 text-white" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            </span>
+          </span>
+        </span>
+        <span class="flex flex-1 flex-col gap-1.5 px-4 py-4">
+          <span class="text-[10px] font-bold uppercase tracking-[0.16em] text-brand">{{.Category}}</span>
+          <span class="text-sm font-semibold leading-snug text-slate-900">{{.Title}}</span>
+          <span class="text-xs leading-relaxed text-slate-600">{{.Description}}</span>
+        </span>
+      </a>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+</main>
+{{end}}
+
+{{define "m-contact"}}
+<main class="min-h-screen bg-[#f5f7fb]">
+  <div class="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:items-start lg:px-0">
+    <div>
+      <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Contact</p>
+      <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Get in touch</h1>
+      <p class="mt-3 text-sm leading-relaxed text-slate-600 sm:text-[15px]">
+        Questions about lessons, packages or a booking? Send us a message and we'll come back to
+        you. To book a lesson, the calendar is quicker.
+      </p>
+
+      <div class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">
+          <span class="text-sm font-semibold text-slate-900">Phone</span>
+          <a href="tel:{{.Site.PhoneDigits}}" class="text-sm font-semibold text-brand hover:underline">{{.Site.Phone}}</a>
+        </div>
+        <div class="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-3">
+          <span class="text-sm font-semibold text-slate-900">Email</span>
+          <a href="mailto:{{.Site.Email}}" class="truncate text-sm text-brand hover:underline">{{.Site.Email}}</a>
+        </div>
+        <div class="flex items-center justify-between gap-4 px-5 py-3">
+          <span class="text-sm font-semibold text-slate-900">Hours</span>
+          <span class="text-sm text-slate-600">7:00am to 4:00pm, 7 days</span>
+        </div>
+      </div>
+
+      <a href="/book" class="mt-6 inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">Book a Lesson</a>
+    </div>
+
+    <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
+      {{if .Sent}}
+        <h2 class="text-xl font-bold text-slate-900">Thanks — message sent</h2>
+        <p class="mt-3 text-sm leading-relaxed text-slate-600">
+          We've got your message and will reply to <span class="font-semibold text-slate-900">{{.SentTo}}</span> shortly.
+        </p>
+      {{else}}
+        <h2 class="text-xl font-bold text-slate-900">Send a message</h2>
+        {{if .Error}}
+        <p class="mt-3 rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{{.Error}}</p>
+        {{end}}
+        <form method="post" action="/contact" class="mt-5 grid gap-4">
+          <label class="grid gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Name</span>
+            <input name="name" required autocomplete="name" value="{{.Form.Name}}" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
+          </label>
+          <label class="grid gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Email</span>
+            <input name="email" type="email" required autocomplete="email" value="{{.Form.Email}}" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
+          </label>
+          <label class="grid gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Phone</span>
+            <input name="phone" type="tel" autocomplete="tel" value="{{.Form.Phone}}" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
+          </label>
+          <label class="grid gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Subject</span>
+            <select name="subject" class="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">
+              {{range .Subjects}}<option{{if eq . $.Form.Subject}} selected{{end}}>{{.}}</option>{{end}}
+            </select>
+          </label>
+          <label class="grid gap-1.5">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Message</span>
+            <textarea name="message" rows="5" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-brand focus:ring-2 focus:ring-brand/20">{{.Form.Message}}</textarea>
+          </label>
+          <button type="submit" class="mt-1 inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift hover:shadow-xl">Send message</button>
+        </form>
+      {{end}}
+    </div>
+  </div>
+</main>
+{{end}}
+
+{{define "m-thank-you"}}
+<main class="mx-auto max-w-2xl px-4 py-20 text-center sm:px-6">
+  <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+    <svg class="h-8 w-8" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20 6L9 17l-5-5"/></svg>
+  </div>
+  <p class="mt-6 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Payment received</p>
+  <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Thank you</h1>
+  <p class="mt-3 text-sm text-slate-600">Your lesson credit is ready to use.</p>
+  {{/* No timed redirect. The React page existed only to clear a cart held in
+       this origin's localStorage, and bounced onward 1.5 seconds later
+       whether or not the customer had read it. */}}
+  <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+    <a href="/my-bookings" class="inline-flex items-center justify-center rounded-full bg-brand px-8 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-white shadow-lg hover:bg-brand-lift">Go to my bookings</a>
+    <a href="/book" class="inline-flex items-center justify-center rounded-full bg-slate-900 px-6 py-3 text-sm font-semibold uppercase tracking-[0.18em] text-white hover:bg-slate-800">Book a lesson</a>
+  </div>
+</main>
+{{end}}

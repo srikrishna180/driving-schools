@@ -1,0 +1,100 @@
+{{define "settings"}}
+<section class="stack">
+  <h1>Settings</h1>
+
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">School</span></div>
+    <div class="card-body">
+      <form hx-post="/settings" hx-target="#main" class="stack-sm">
+        <input type="hidden" name="intent" value="school">
+        <div class="field">
+          <label class="label" for="name">Name</label>
+          <input class="input" id="name" name="name" value="{{.SchoolName}}" required>
+        </div>
+        <div class="field">
+          <label class="label" for="timezone">Timezone</label>
+          <input class="input" id="timezone" name="timezone" value="{{.Timezone}}" required>
+          <p class="muted">Every stored time is wall-clock in this zone. Changing it
+            re-reads existing bookings in the new zone rather than moving them.</p>
+        </div>
+        <div class="actions"><button class="btn" type="submit">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Team</span>
+      <a class="muted" style="margin-left:auto" href="/team">Invite someone</a>
+    </div>
+    <div class="rows">
+      {{range .Team}}
+      <div class="row day-row">
+        <span class="grow">
+          <strong>{{.Name}}</strong>
+          {{if eq .Role "owner"}}<span class="pill pill-good">owner</span>{{end}}
+          {{if .Deactivated}}<span class="pill pill-bad">removed</span>{{end}}
+          {{if .Self}}<span class="pill">you</span>{{end}}
+          <br><span class="muted">{{.Email}}</span>
+        </span>
+
+        {{if not .Deactivated}}
+        <form hx-post="/settings" hx-target="#main" class="pair">
+          <input type="hidden" name="intent" value="rate">
+          <input type="hidden" name="instructor" value="{{.ID}}">
+          <input class="time-input" style="width:8ch" name="rate" inputmode="decimal"
+                 value="{{printf "%.2f" .HourlyRate}}" aria-label="Hourly rate for {{.Name}}">
+          <button class="btn btn-quiet" type="submit">Save rate</button>
+        </form>
+        {{end}}
+
+        {{if .Deactivated}}
+        <form hx-post="/settings" hx-target="#main">
+          <input type="hidden" name="intent" value="restore">
+          <input type="hidden" name="instructor" value="{{.ID}}">
+          <button class="btn btn-quiet" type="submit"
+                  hx-confirm="Bring {{.Name}} back? They return with a blank working week.">Bring back</button>
+        </form>
+        {{else if not .Self}}
+          {{if ne .Role "owner"}}
+          <form hx-post="/settings" hx-target="#main" class="pair">
+            <input type="hidden" name="instructor" value="{{.ID}}">
+            <button class="btn btn-quiet" type="submit" name="intent" value="transfer"
+                    hx-confirm="Hand the school to {{.Name}}? You lose owner access immediately, and only they can transfer it back.">Make owner</button>
+            <button class="btn btn-danger" type="submit" name="intent" value="remove"
+                    hx-confirm="Remove {{.Name}}? Their future availability is cleared and they can no longer sign in. Past lessons still name them.">Remove</button>
+          </form>
+          {{end}}
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">Cancellation terms</span></div>
+    <div class="card-body stack-sm">
+      {{/*
+        Shown, not editable. This is the same schedule the terms of service
+        publish and the same one that charges the fee — one value, read in
+        both places. Changing it is a deploy and a notice to customers, not
+        a setting somebody clicks between lessons.
+      */}}
+      <p class="muted">More than {{hours .NoticeWindow}} notice: no fee, credited in full.</p>
+      <div class="rows">
+        {{range .Cancellation}}
+        <div class="row">
+          <span class="grow">Under {{hours .WithinHours}} notice</span>
+          <strong class="tabular">{{feeAmount .FeeType .FeeValue}}</strong>
+        </div>
+        {{end}}
+      </div>
+      <p class="muted">These are published on the <a href="/terms">terms page</a> from this
+        same schedule, so the two cannot disagree. Changing them is a code change.</p>
+    </div>
+  </div>
+</section>
+{{end}}

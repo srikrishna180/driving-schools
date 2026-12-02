@@ -1,0 +1,145 @@
+
+{{define "bookings"}}
+<div class="grid gap-5">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <h1 class="font-head text-2xl font-bold tracking-tight">Lessons</h1>
+    <a class="btn" href="/bookings/new">
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Take a booking
+    </a>
+  </header>
+
+  {{/*
+    Search types straight into the list. 300ms so a fast typist sends one
+    request rather than eight, and the URL is pushed so a result can be
+    shared or reached with the back button.
+  */}}
+  <input class="input" type="search" name="q" value="{{.Query}}"
+         placeholder="Search by name, email, date or status"
+         hx-get="/bookings" hx-target="#booking-list" hx-swap="innerHTML"
+         hx-trigger="input changed delay:300ms, search"
+         hx-push-url="true" aria-label="Search lessons">
+
+  <div id="booking-list">{{template "booking-list" .}}</div>
+</div>
+{{end}}
+
+{{define "booking-list"}}
+  {{if not .Rows}}
+    <div class="rounded-xl border border-dashed border-line-firm bg-surface px-6 py-12 text-center">
+      <svg class="mx-auto h-10 w-10 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>
+      </svg>
+      {{if .Query}}
+        <p class="mt-4 font-head text-base font-semibold">Nothing matches &ldquo;{{.Query}}&rdquo;</p>
+        <p class="mt-1 text-sm text-ink-2">Try a name, an email, a date, or a status.</p>
+        <a class="btn btn-quiet mt-5" href="/bookings">Clear the search</a>
+      {{else}}
+        <p class="mt-4 font-head text-base font-semibold">No lessons yet</p>
+        <p class="mx-auto mt-1 max-w-sm text-sm text-ink-2">Bookings taken online and over the phone both land here.</p>
+        <a class="btn mt-5" href="/bookings/new">Take a booking</a>
+      {{end}}
+    </div>
+  {{else}}
+
+  {{/*
+    Cards below lg, table from lg up — not md. At 768px the 244px sidebar
+    leaves about 520px for a table that needs roughly 700, so md would hand
+    a phone layout's worth of space to a desktop layout.
+  */}}
+  <div class="grid gap-2 lg:hidden">
+    {{range .Rows}}
+    <div class="rounded-xl border border-line bg-surface p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <p class="text-sm font-semibold">{{formatDateTime .StartTime}}</p>
+          <p class="mt-0.5 truncate text-xs text-ink-2">{{.ClientName}}{{if $.Staff.IsOwner}} · {{.InstructorName}}{{end}}</p>
+          {{if .ServiceAddress}}<p class="mt-0.5 truncate text-xs text-ink-3">{{.ServiceAddress}}</p>{{end}}
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="font-mono text-sm font-semibold tabular">{{money .Price}}</p>
+          <span class="pill mt-1{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
+        </div>
+      </div>
+      {{template "booking-actions" dict "Row" . "Staff" $.Staff}}
+    </div>
+    {{end}}
+  </div>
+
+  <div class="hidden overflow-hidden rounded-xl border border-line bg-surface lg:block">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-3">
+          <th class="px-4 py-2.5 font-semibold">When</th>
+          <th class="px-4 py-2.5 font-semibold">Learner</th>
+          {{if .Staff.IsOwner}}<th class="px-4 py-2.5 font-semibold">Instructor</th>{{end}}
+          <th class="px-4 py-2.5 text-right font-semibold">Price</th>
+          <th class="px-4 py-2.5 font-semibold">Status</th>
+          <th class="px-4 py-2.5"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {{range .Rows}}
+        <tr class="transition-colors hover:bg-surface-2">
+          <td class="whitespace-nowrap px-4 py-3 font-medium">{{formatDateTime .StartTime}}</td>
+          <td class="px-4 py-3">
+            {{.ClientName}}
+            {{if .ServiceAddress}}<span class="block text-xs text-ink-3">{{.ServiceAddress}}</span>{{end}}
+          </td>
+          {{if $.Staff.IsOwner}}<td class="px-4 py-3 text-ink-2">{{.InstructorName}}</td>{{end}}
+          <td class="whitespace-nowrap px-4 py-3 text-right font-mono tabular">{{money .Price}}</td>
+          <td class="px-4 py-3">
+            <span class="pill{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
+          </td>
+          <td class="px-4 py-3">{{template "booking-actions" dict "Row" . "Staff" $.Staff}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+{{end}}
+
+{{/*
+  Actions appear only on rows this person may act on, and the server
+  enforces the same rule — hiding a button is presentation, never the guard.
+*/}}
+{{define "booking-actions"}}
+{{$r := .Row}}
+<div class="mt-3 flex flex-wrap items-center gap-1.5 lg:mt-0 lg:justify-end">
+  {{if and $r.Mine (eq $r.Status "confirmed")}}
+  <form hx-post="/bookings/{{$r.ID}}/action" hx-target="#booking-list" hx-swap="innerHTML" class="flex flex-wrap gap-1.5">
+    <button class="btn btn-quiet" name="intent" value="complete">Done</button>
+    <button class="btn btn-quiet" name="intent" value="no_show"
+            hx-confirm="Mark {{$r.ClientName}} as a no-show? A fee may apply.">No-show</button>
+    <button class="btn btn-quiet" name="intent" value="cancel_school"
+            hx-confirm="Cancel this lesson? {{$r.ClientName}} is credited in full.">Cancel</button>
+  </form>
+  {{end}}
+
+  {{if and .Staff.IsOwner (gt $r.Refundable 0.0)}}
+  <form method="post" action="/bookings/{{$r.ID}}/refund" class="flex gap-1.5">
+    <input class="time-input w-[7ch]" name="amount" inputmode="decimal"
+           placeholder="{{printf "%.2f" $r.Refundable}}" aria-label="Refund amount">
+    <button class="btn btn-danger" type="submit"
+            hx-confirm="Refund {{$r.ClientName}} to their card? This cannot be undone from here.">Refund</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+
+{{define "staff-nav"}}
+<nav class="nav">
+  <a href="/dashboard" class="{{if eq .Nav "dashboard"}}on{{end}}">Today</a>
+  <a href="/bookings" class="{{if eq .Nav "bookings"}}on{{end}}">lessons</a>
+  <a href="/availability" class="{{if eq .Nav "availability"}}on{{end}}">Availability</a>
+  {{if .Staff.IsOwner}}<a href="/clients" class="{{if eq .Nav "clients"}}on{{end}}">Learners</a>
+  <a href="/activity" class="{{if eq .Nav "activity"}}on{{end}}">Activity</a>
+  <a href="/team" class="{{if eq .Nav "team"}}on{{end}}">Team</a>
+  <a href="/settings" class="{{if eq .Nav "settings"}}on{{end}}">Settings</a>{{end}}
+  <span class="grow"></span>
+  <form method="post" action="/logout" hx-post="/logout">
+    <button class="btn btn-quiet" type="submit">Log out</button>
+  </form>
+</nav>
+{{end}}

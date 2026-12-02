@@ -1,0 +1,134 @@
+{{define "page"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Data.Title}}</title>
+  <link rel="stylesheet" href="{{asset "/static/site.css"}}">
+  <!--
+    htmx 4 loads extensions without hx-ext; this names the ones allowed.
+    Empty means none, which is what this app wants — every extension is
+    another script running on a page that handles payments.
+  -->
+  <meta name="htmx-config" content='{"extensions": "", "globalViewTransitions": true}'>
+  <script src="{{asset "/static/htmx.js"}}" defer></script>
+</head>
+{{/*
+  The pre-auth shell: sign in, password reset, accepting an invitation.
+  Centred on the page with no navigation, because there is nowhere to go
+  until you are through — a sidebar here would offer links that all bounce
+  back to this screen.
+*/}}
+<body class="min-h-screen bg-ground text-ink">
+  <div class="flex min-h-screen items-center justify-center px-4 py-10">
+    <div class="grid w-full max-w-sm gap-4">
+      <a href="/" class="flex items-center justify-center gap-2.5 no-underline">
+        <span class="grid h-9 w-9 place-items-center rounded-[10px] bg-accent text-sm font-bold text-on-accent">DA</span>
+        <span class="font-head text-[15px] font-bold tracking-tight text-ink">{{.Data.SchoolName}}</span>
+      </a>
+
+      <div class="rounded-xl border border-line bg-surface">
+        <main id="main" class="grid gap-4 p-6">
+          {{template "fragment" .}}
+        </main>
+      </div>
+
+      <p class="text-center text-xs text-ink-3">
+        <a class="text-ink-2 hover:text-ink" href="/">&larr; Back to {{.Data.SchoolName}}</a>
+      </p>
+    </div>
+  </div>
+</body>
+</html>{{end}}
+
+{{/*
+  Dispatches to the fragment the handler named. The same template is used
+  for a full page and for an htmx swap, so the two can never drift apart —
+  which is the usual way a partial-rendering app ends up with two versions
+  of a screen.
+*/}}
+{{define "app-page"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Inner.Data.Title}}</title>
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{asset "/static/site.css"}}">
+  <meta name="htmx-config" content='{"extensions": "", "globalViewTransitions": true}'>
+  <script src="{{asset "/static/htmx.js"}}" defer></script>
+</head>
+<body>
+  {{template "app-chrome" .}}
+</body>
+</html>{{end}}
+
+{{define "public-page"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Data.Title}}</title>
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{asset "/static/site.css"}}">
+  <meta name="htmx-config" content='{"extensions": "", "globalViewTransitions": true}'>
+  <script src="{{asset "/static/htmx.js"}}" defer></script>
+</head>
+<body class="site font-sans text-slate-900 antialiased">
+  {{template "site-head" .Site}}
+  {{/* The customer-facing app screens, inside the website's chrome. They
+       keep app.css for the calendar and form widgets and sit on a white
+       card, so the crossing from brochure to product does not change the
+       header, the typeface or the brand colour. */}}
+  <div class="min-h-screen bg-[#f5f7fb] py-10">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6">
+      <main id="main" class="rounded-3xl border border-slate-200 bg-white p-5 shadow-lg sm:p-8">
+        {{template "fragment" .}}
+      </main>
+    </div>
+  </div>
+  {{template "site-foot" .Site}}
+</body>
+</html>{{end}}
+
+{{define "fragment"}}
+  {{if eq .Fragment "book"}}{{template "book" .Data}}
+  {{else if eq .Fragment "slots"}}{{template "slots" .Data}}
+  {{else if eq .Fragment "login"}}{{template "login" .Data}}
+  {{else if eq .Fragment "forgot"}}{{template "forgot" .Data}}
+  {{else if eq .Fragment "forgot-form"}}{{template "forgot-form" .Data}}
+  {{else if eq .Fragment "reset"}}{{template "reset" .Data}}
+  {{else if eq .Fragment "reset-form"}}{{template "reset-form" .Data}}
+  {{else if eq .Fragment "login-form"}}{{template "login-form" .Data}}
+  {{else if eq .Fragment "dashboard"}}{{template "dashboard" .Data}}
+  {{else if eq .Fragment "bookings"}}{{template "bookings" .Data}}
+  {{else if eq .Fragment "availability"}}{{template "availability" .Data}}
+  {{else if eq .Fragment "clients"}}{{template "clients" .Data}}
+  {{else if eq .Fragment "activity"}}{{template "activity" .Data}}
+  {{else if eq .Fragment "packages"}}{{template "packages" .Data}}
+  {{else if eq .Fragment "buy"}}{{template "buy" .Data}}
+  {{else if eq .Fragment "team"}}{{template "team" .Data}}
+  {{else if eq .Fragment "accept"}}{{template "accept" .Data}}
+  {{else if eq .Fragment "my-bookings"}}{{template "my-bookings" .Data}}
+  {{else if eq .Fragment "my-account"}}{{template "my-account" .Data}}
+  {{else if eq .Fragment "details-form"}}{{template "details-form" .Data}}
+  {{else if eq .Fragment "confirm"}}{{template "confirm" .Data}}
+  {{else if eq .Fragment "guest-booking"}}{{template "guest-booking" .Data}}
+  {{else if eq .Fragment "reschedule"}}{{template "reschedule" .Data}}
+  {{else if eq .Fragment "client-detail"}}{{template "client-detail" .Data}}
+  {{else if eq .Fragment "new-booking"}}{{template "new-booking" .Data}}
+  {{else if eq .Fragment "settings"}}{{template "settings" .Data}}
+  {{else if eq .Fragment "my-credit"}}{{template "my-credit" .Data}}
+  {{else if eq .Fragment "booking-success"}}{{template "booking-success" .Data}}
+  {{else}}<p>Nothing to show.</p>{{end}}
+{{end}}
+
+{{define "error-note"}}
+<div class="note note-bad" role="alert">{{.}}</div>
+{{end}}

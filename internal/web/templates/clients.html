@@ -1,0 +1,53 @@
+{{define "clients"}}
+<div class="grid gap-5">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <h1 class="font-head text-2xl font-bold tracking-tight">Learners</h1>
+    <a class="btn" href="/bookings/new">
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Take a booking
+    </a>
+  </header>
+
+  <input class="input" type="search" name="q" value="{{.Query}}"
+         placeholder="Search by name, email or phone"
+         hx-get="/clients" hx-target="#client-list" hx-swap="innerHTML"
+         hx-trigger="input changed delay:300ms, search"
+         hx-push-url="true" aria-label="Search Learners">
+
+  <div id="client-list">{{template "client-list" .}}</div>
+</div>
+{{end}}
+
+{{define "client-list"}}
+  {{if not .Rows}}
+    <div class="rounded-xl border border-dashed border-line-firm bg-surface px-6 py-12 text-center">
+      <svg class="mx-auto h-10 w-10 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1"/><circle cx="9.5" cy="7" r="3.5"/><path d="M21 20v-1a4 4 0 0 0-3-3.8"/>
+      </svg>
+      {{if .Query}}
+        <p class="mt-4 font-head text-base font-semibold">Nobody matches &ldquo;{{.Query}}&rdquo;</p>
+        <p class="mt-1 text-sm text-ink-2">Try a name, an email or a phone number.</p>
+        <a class="btn btn-quiet mt-5" href="/clients">Clear the search</a>
+      {{else}}
+        <p class="mt-4 font-head text-base font-semibold">No learners yet</p>
+        <p class="mx-auto mt-1 max-w-sm text-sm text-ink-2">Anyone who books, online or over the phone, appears here with their history and credit.</p>
+        <a class="btn mt-5" href="/bookings/new">Take a booking</a>
+      {{end}}
+    </div>
+  {{else}}
+  <div class="card rows">
+    {{range .Rows}}
+    <div class="row">
+      <span class="grow">
+        <a href="/clients/{{.ID}}"><strong>{{.Name}}</strong></a>
+        {{if .Guest}}<span class="pill">guest</span>{{end}}<br>
+        <span class="muted">{{.Email}}{{if .Phone}} · <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}</span>
+        {{if .Address}}<br><span class="muted">{{.Address}}</span>{{end}}
+      </span>
+      <span class="muted">{{.Bookings}} {{plural .Bookings "booking" "bookings"}}</span>
+      {{if gt .Credit 0.0}}<span class="pill pill-good">{{money .Credit}} credit</span>{{end}}
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+{{end}}

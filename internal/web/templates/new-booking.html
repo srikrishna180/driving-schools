@@ -1,0 +1,144 @@
+{{define "new-booking"}}
+<section class="stack">
+
+  <div>
+    <a class="muted" href="/bookings">‹ All lessons</a>
+    <h1>Take a booking</h1>
+    <p class="muted">For someone on the phone. Times shown in {{.Timezone}}.</p>
+  </div>
+
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{if and .Staff.IsOwner (gt (len .Instructors) 1)}}
+  <div class="field">
+    <span class="label">Instructor</span>
+    <div class="chips">
+      {{range .Instructors}}
+      <a class="chip{{if eq .ID $.InstructorID}} chip-on{{end}}"
+         href="/bookings/new?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-get="/bookings/new?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-target="#main" hx-push-url="true">{{.Name}}</a>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
+  <div class="field">
+    <span class="label">Lesson</span>
+    <div class="chips">
+      {{range .Services}}
+      <a class="chip{{if eq .Minutes $.Minutes}} chip-on{{end}}"
+         href="/bookings/new?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-get="/bookings/new?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         hx-target="#main" hx-push-url="true">
+        {{.Name}} <span class="muted">{{money .Price}}</span>
+      </a>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card card-body">
+      <div class="month">
+        <a class="step" href="/bookings/new?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
+           hx-get="/bookings/new?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
+           hx-target="#main" hx-push-url="true" aria-label="Previous month">‹</a>
+        <strong>{{.MonthLabel}}</strong>
+        <span class="spacer"></span>
+        <a class="step" href="/bookings/new?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
+           hx-get="/bookings/new?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
+           hx-target="#main" hx-push-url="true" aria-label="Next month">›</a>
+      </div>
+
+      <div class="month-grid" role="grid">
+        {{range .Weekdays}}<div class="dow">{{.}}</div>{{end}}
+        {{range .Days}}
+          {{if .Available}}
+        <a class="day{{if not .InMonth}} dim{{end}}{{if eq .Date $.Date}} day-on{{end}}"
+           href="/bookings/new?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
+           hx-get="/bookings/new/slots?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
+           hx-target="#new-booking-times"
+           hx-push-url="/bookings/new?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}">{{.DayOfMonth}}</a>
+          {{else}}
+        <span class="day day-off{{if not .InMonth}} dim{{end}}" aria-disabled="true">{{.DayOfMonth}}</span>
+          {{end}}
+        {{end}}
+      </div>
+    </div>
+
+    <div class="card card-body" id="new-booking-times">
+      {{template "new-booking-times" .}}
+    </div>
+  </div>
+</section>
+{{end}}
+
+{{define "new-booking-times"}}
+{{if not .Date}}
+  <p class="muted">Pick a day to see what's free.</p>
+{{else if not .Times}}
+  <p class="label">{{formatDateLong .Date}}</p>
+  <p class="muted">Nothing free that day.</p>
+{{else}}
+  <form method="post" action="/bookings/new" class="stack-sm">
+    <input type="hidden" name="instructor" value="{{.InstructorID}}">
+    <input type="hidden" name="minutes" value="{{.Minutes}}">
+
+    <p class="label">{{formatDateLong .Date}}</p>
+
+    <div class="field">
+      <label class="label" for="start">Time</label>
+      <select class="input" id="start" name="start" required>
+        {{range .Times}}<option value="{{.}}">{{formatTime (clockOf .)}}</option>{{end}}
+      </select>
+    </div>
+
+    {{/*
+      An existing learner, or a new one typed in. Picking an existing one
+      keeps their history and credit together — matching on a typed email
+      would create a second row for someone who already books here.
+    */}}
+    <div class="field">
+      <label class="label" for="client">Learner</label>
+      <select class="input" id="client" name="client">
+        <option value="">— new learner —</option>
+        {{range .Clients}}
+        <option value="{{.ID}}"{{if eq .ID $.ClientID}} selected{{end}}>{{.Name}}{{if .Phone}} · {{.Phone}}{{end}}</option>
+        {{end}}
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="label" for="name">New learner's name</label>
+      <input class="input" id="name" name="name" autocomplete="name"
+             placeholder="Leave blank if you picked someone above">
+    </div>
+    <div class="pair">
+      <div class="field grow">
+        <label class="label" for="email">Email</label>
+        <input class="input" id="email" name="email" type="email" autocomplete="email">
+      </div>
+      <div class="field grow">
+        <label class="label" for="phone">Phone</label>
+        <input class="input" id="phone" name="phone" type="tel" autocomplete="tel">
+      </div>
+    </div>
+
+    {{/*
+      A driving school collects the learner, so the pickup address is the
+      job. Prefilled from the client where we have one, but editable — the
+      learner might be at a friend's place today.
+    */}}
+    <div class="field">
+      <label class="label" for="address">Pick-up address</label>
+      <input class="input" id="address" name="address" autocomplete="street-address">
+    </div>
+
+    <div class="day-row">
+      <span class="grow muted">{{money .Price}} — taken by the instructor on the day.</span>
+      <button class="btn" type="submit">Book it</button>
+    </div>
+  </form>
+{{end}}
+{{end}}

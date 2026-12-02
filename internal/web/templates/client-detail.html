@@ -1,0 +1,97 @@
+{{define "client-detail"}}
+<section class="stack">
+
+  <div>
+    <a class="muted" href="/clients">‹ All learners</a>
+    <h1>{{.Name}}</h1>
+    <p class="muted">
+      {{if .Email}}<a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}
+      {{if .Phone}}· <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}
+      {{if .Guest}}· <span class="pill">Guest</span>{{end}}
+    </p>
+    {{if .Address}}<p class="muted">{{.Address}}</p>{{end}}
+  </div>
+
+  <div class="cols-3">
+    <div class="card card-body">
+      <p class="label">Credit</p>
+      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{money .Credit}}</p>
+    </div>
+    <div class="card card-body">
+      <p class="label">Lessons</p>
+      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{len .Past}}</p>
+    </div>
+    <div class="card card-body">
+      <p class="label">Upcoming</p>
+      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{len .Upcoming}}</p>
+    </div>
+  </div>
+
+  <div id="client-lessons">{{template "client-lessons" .}}</div>
+</section>
+{{end}}
+
+{{define "client-lessons"}}
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{if .Upcoming}}
+  <h2>Upcoming</h2>
+  <div class="card rows">
+    {{range .Upcoming}}
+    <div class="row">
+      <span class="grow">
+        <strong>{{formatDateTime .StartTime}}</strong><br>
+        <span class="muted">{{.Instructor}}{{if .Address}} · {{.Address}}{{end}}</span>
+      </span>
+      <span class="muted tabular">{{money .Price}}</span>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+
+  <h2>History</h2>
+  {{if not .Past}}
+    <p class="muted">No lessons yet.</p>
+  {{else}}
+  <div class="stack-sm">
+    {{range .Past}}
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">{{formatDateTime .StartTime}}</span>
+        <span class="pill{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
+        <span class="muted">{{.Instructor}}</span>
+        <span class="muted tabular" style="margin-left:auto">{{money .Price}}</span>
+      </div>
+
+      <div class="card-body stack-sm">
+        {{/*
+          The note for this appointment. Staff-only: no customer-facing
+          route selects from booking_notes, because a note is written for
+          whoever sees this person next.
+        */}}
+        {{if .Mine}}
+        <form hx-post="/bookings/{{.ID}}/note" hx-target="#client-lessons" hx-swap="innerHTML" class="stack-sm">
+          <label class="label" for="note-{{.ID}}">Lesson note</label>
+          <textarea class="input" id="note-{{.ID}}" name="note" rows="3"
+                    placeholder="What happened, and what to work on next time.">{{with .Note}}{{.Body}}{{end}}</textarea>
+          <div class="actions">
+            <button class="btn btn-quiet" type="submit">Save note</button>
+            {{with .Note}}
+            <span class="muted">{{.Author}} · {{.WrittenAt}}{{if .Edited}} (edited){{end}}</span>
+            {{end}}
+          </div>
+        </form>
+        {{else if .Note}}
+          <p class="label">Lesson note</p>
+          <p style="margin:0;white-space:pre-wrap">{{.Note.Body}}</p>
+          <p class="muted">{{.Note.Author}} · {{.Note.WrittenAt}}{{if .Note.Edited}} (edited){{end}}</p>
+        {{else}}
+          <p class="muted">No note for this lesson.</p>
+        {{end}}
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+{{end}}

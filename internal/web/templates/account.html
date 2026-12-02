@@ -1,0 +1,112 @@
+{{define "my-bookings"}}
+<section class="stack">
+  {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{if gt .Credit 0.0}}
+  <div class="card row">
+    <span class="grow">Account credit</span>
+    <strong>{{money .Credit}}</strong>
+  </div>
+  <p class="muted">Credit is used automatically next time you book.
+    <a href="/my-credit">See where it came from</a>.</p>
+  {{end}}
+
+  <h1>Your lessons</h1>
+
+  {{if not .Upcoming}}
+    <p class="muted">Nothing booked.
+      <a href="/book">Book a lesson</a>.</p>
+  {{else}}
+  <div class="card rows">
+    {{range .Upcoming}}
+    <div class="row">
+      <span class="grow">
+        <strong>{{formatDateTime .StartTime}}</strong>
+        {{if .Address}}<br><span class="muted">{{.Address}}</span>{{end}}
+      </span>
+      <span class="muted">{{money .Price}}</span>
+      {{if .CanCancel}}
+      {{/* Moving is offered before cancelling, and worded as the cheaper
+           option, because for most people it is what they actually want —
+           and it costs them nothing while cancelling may cost a fee. */}}
+      <a class="btn btn-quiet" href="/my-bookings/{{.ID}}/reschedule">Move</a>
+      <form hx-post="/my-bookings/{{.ID}}/cancel" hx-target="#main">
+        <button class="btn btn-quiet" type="submit"
+                hx-confirm="Cancel this lesson? {{$.Policy}}">Cancel</button>
+      </form>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if .Past}}
+  <h2>Past</h2>
+  <div class="card rows">
+    {{range .Past}}
+    <div class="row">
+      <span class="grow muted">{{formatDateTime .StartTime}}</span>
+      <span class="muted tabular">{{money .Price}}</span>
+      <span class="pill{{if eq .Status "cancelled"}} pill-bad{{end}}">{{.Status}}</span>
+      <a class="btn btn-quiet" href="/my-bookings/{{.ID}}/receipt">Receipt</a>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{define "my-account"}}
+<section class="narrow stack">
+  <h1>Your details</h1>
+
+  <div class="card stack-sm">
+    <div class="row"><span class="grow">Name</span><span>{{.Customer.Name}}</span></div>
+    <div class="row"><span class="grow">Email</span><span>{{.Customer.Email}}</span></div>
+  </div>
+
+  <div id="details">{{template "details-form" .}}</div>
+</section>
+{{end}}
+
+{{/*
+  Saved once and reused at checkout. Somebody who moves house shouldn't have
+  to start a booking to change their address.
+*/}}
+{{define "details-form"}}
+<form class="card stack" method="post" action="/my-account"
+      hx-post="/my-account" hx-target="#details" hx-swap="innerHTML">
+  {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  <p class="muted">Add these once and we'll fill them in for you at checkout.</p>
+
+  <label class="stack-sm"><span class="label">Mobile</span>
+    <input class="input" type="tel" name="phone" value="{{.Customer.Phone}}"
+           autocomplete="tel" placeholder="0400 000 000"></label>
+
+  {{if .NeedsAddress}}
+  <label class="stack-sm"><span class="label">Address</span>
+    <textarea class="input" name="address" rows="3" autocomplete="street-address"
+      placeholder="Street address, and anything we need to find it">{{.Customer.Address}}</textarea></label>
+  {{end}}
+
+  <button class="btn" type="submit">Save details</button>
+</form>
+{{end}}
+
+{{define "account-nav"}}
+<nav class="nav">
+  <a href="/my-bookings" class="{{if eq .Nav "bookings"}}on{{end}}">Your lessons</a>
+  <a href="/my-credit" class="{{if eq .Nav "credit"}}on{{end}}">Credit</a>
+  <a href="/my-account" class="{{if eq .Nav "account"}}on{{end}}">Your details</a>
+  <a href="/book">Book</a>
+  <span class="grow"></span>
+  <form method="post" action="/logout" hx-post="/logout">
+    <button class="btn btn-quiet" type="submit">Log out</button>
+  </form>
+</nav>
+{{end}}

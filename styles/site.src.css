@@ -1,0 +1,421 @@
+/*
+ * Source stylesheet. The committed, generated file is
+ * internal/web/static/site.css, which the Go binary embeds — production and
+ * the deploy host never run Node.
+ *
+ *   npm install && npm run css
+ *
+ * The token block below is COPIED VERBATIM from the React booking app's
+ * app/app.css, which the marketing repo also duplicates. That duplication was
+ * the arrangement when three repos had to agree on a colour. Here it is one
+ * file feeding one binary, and the templates are the same markup the React
+ * components used, so the design is the original rather than a reinterpretation
+ * of it.
+ */
+
+@import "tailwindcss";
+
+/* Scanned for class names. Tailwind only emits utilities it can see used. */
+@source "../internal/web/templates";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-head: "Archivo", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-ground: #f2f4f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #e9ecee;
+  --color-surface-3: #f7f9fa;
+  --color-line: #dce1e3;
+  --color-line-firm: #c6ced2;
+
+  --color-ink: #14181a;
+  --color-ink-2: #59636a;
+  --color-ink-3: #8b959b;
+
+  --color-accent: #b4530b;
+  --color-accent-ink: #8a3f08;
+  --color-accent-soft: #fbeedf;
+  --color-accent-line: #e8c79e;
+  --color-on-accent: #ffffff;
+
+  --color-good: #1f7a4d;
+  --color-good-soft: #e2f1e9;
+  --color-crit: #b3261e;
+  --color-crit-soft: #fbe7e5;
+  --color-calm: #4a6e8a;
+  --color-calm-soft: #e5edf3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ground: #0f1315;
+    --color-surface: #171c1f;
+    --color-surface-2: #1f262a;
+    --color-surface-3: #141a1d;
+    --color-line: #2a3338;
+    --color-line-firm: #3a464c;
+
+    --color-ink: #e8edef;
+    --color-ink-2: #97a3a9;
+    --color-ink-3: #6b777d;
+
+    --color-accent: #f2a03d;
+    --color-accent-ink: #ffc178;
+    --color-accent-soft: #2c2116;
+    --color-accent-line: #5a4425;
+    --color-on-accent: #21160a;
+
+    --color-good: #46b77e;
+    --color-good-soft: #17281f;
+    --color-crit: #f0736a;
+    --color-crit-soft: #2c1917;
+    --color-calm: #7fa9c9;
+    --color-calm-soft: #16222b;
+  }
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  background-color: var(--color-ground);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-head);
+  letter-spacing: -0.011em;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Digits that sit in columns — prices, times — should line up. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * The public site's own palette.
+ *
+ * The brochure is not themed from the app's tokens: it is red on white with
+ * a near-black footer, and the React components hardcoded #ff2c00 in eleven
+ * places. Naming it once means a re-theme is this block.
+ */
+@theme {
+  --color-brand: #ff2c00;
+  --color-brand-dark: #e62800;
+  --color-brand-lift: #ff4b26;
+  --color-brand-warm: #ff6b4a;
+  --color-star: #ffb400;
+}
+
+/*
+ * The brochure is light-only. app.css re-themes itself from the viewer's
+ * dark-mode preference, which is right for the signed-in product and wrong
+ * for a marketing page whose design is white — half the page would invert
+ * and the other half would not. `.site` pins the surfaces it uses.
+ */
+.site {
+  color-scheme: light;
+  background-color: #ffffff;
+
+  /* The app's tokens re-theme themselves from the viewer's dark-mode
+     preference, which is right for the signed-in product. A booking form
+     rendered inside this white brochure must not: half the page would
+     invert and the other half would not. Pinned to the light values. */
+  --color-ground: #f2f4f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #e9ecee;
+  --color-surface-3: #f7f9fa;
+  --color-line: #dce1e3;
+  --color-line-firm: #c6ced2;
+  --color-ink: #14181a;
+  --color-ink-2: #59636a;
+  --color-ink-3: #8b959b;
+  --color-accent: #b4530b;
+  --color-accent-ink: #8a3f08;
+  --color-accent-soft: #fbeedf;
+  --color-accent-line: #e8c79e;
+  --color-on-accent: #ffffff;
+  --color-good: #1f7a4d;
+  --color-good-soft: #e2f1e9;
+  --color-crit: #b3261e;
+  --color-crit-soft: #fbe7e5;
+  --color-calm: #4a6e8a;
+  --color-calm-soft: #e5edf3;
+}
+
+
+/*
+ * The signed-in app's components.
+ *
+ * These class names are the ones the Go templates already use. The utility
+ * strings are the React app's own primitives from app/components/ui.tsx,
+ * copied across, so the ported screens look like the product they came from
+ * rather than a reinterpretation of it.
+ */
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-surface;
+  }
+  .card-head {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-[18px] py-3.5;
+  }
+  .card-title {
+    @apply text-sm font-semibold;
+  }
+  .card-body {
+    @apply p-[18px];
+  }
+
+  .rows {
+    @apply divide-y divide-line;
+  }
+  .row {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-1.5 px-[18px] py-3;
+  }
+  .empty {
+    @apply px-[18px] py-7 text-center text-sm text-ink-3;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent disabled:opacity-50 hover:brightness-110;
+  }
+  .btn-quiet {
+    @apply border-line bg-surface font-medium text-ink-2 hover:border-line-firm hover:text-ink;
+  }
+  .btn-danger {
+    @apply border-line bg-surface font-medium text-crit hover:border-crit;
+  }
+
+  .input, .time-input {
+    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3;
+  }
+  .label {
+    @apply mb-1 block text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-3;
+  }
+  .field {
+    @apply grid gap-1.5;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-2;
+  }
+  .pill-good {
+    @apply bg-good-soft text-good;
+  }
+  .pill-bad {
+    @apply bg-crit-soft text-crit;
+  }
+
+  .note {
+    @apply rounded-lg border px-3 py-2 text-sm;
+  }
+  .note-bad {
+    @apply border-crit/20 bg-crit-soft text-crit;
+  }
+  .note-good {
+    @apply border-good/20 bg-good-soft text-good;
+  }
+  .note-warn {
+    @apply border-accent-line bg-accent-soft text-accent-ink;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line-firm bg-surface px-3 py-1.5 text-[13px] text-ink no-underline;
+  }
+  .chip-on {
+    @apply border-accent bg-accent text-on-accent;
+  }
+
+  .muted {
+    @apply text-[13px] text-ink-2;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/*
+ * Layout pieces the signed-in screens use: the booking calendar, the slot
+ * list, the staff forms. These have no React equivalent to copy — the
+ * original rendered them from the same primitives above plus bespoke grid —
+ * so they are expressed here in the same tokens rather than hardcoded.
+ */
+@layer components {
+  .stack      { @apply grid gap-[18px]; }
+  .stack-sm   { @apply grid gap-1.5; }
+  .narrow     { @apply mx-auto max-w-[420px]; }
+  .grow       { @apply min-w-0 flex-1; }
+  .spacer     { @apply flex-1; }
+  .center     { @apply block text-center no-underline; }
+  .actions    { @apply flex flex-wrap gap-2; }
+  .pair       { @apply flex gap-2; }
+  .chips      { @apply flex flex-wrap gap-2; }
+  .day-row    { @apply flex-wrap items-center; }
+  .dim        { @apply opacity-35; }
+
+  .cols       { @apply grid gap-4 md:grid-cols-[1.4fr_1fr]; }
+  .cols-3     { @apply grid gap-4 md:grid-cols-3; }
+
+  /* The month grid. */
+  .month      { @apply mb-3 flex items-center gap-2; }
+  /* NOT ".grid": that is Tailwind's own utility, and defining it here
+     meant every `class="grid gap-6"` in the app silently inherited a
+     seven-column calendar layout. Component classes must not take a
+     utility's name. */
+  .month-grid { @apply grid grid-cols-7 gap-1; }
+  .dow        { @apply pb-1 text-center text-[11px] text-ink-3; }
+  .day, .day-off {
+    @apply grid aspect-square place-items-center rounded-lg border border-transparent text-[13px] no-underline;
+  }
+  .day        { @apply border-accent-soft bg-accent-soft text-ink hover:border-accent; }
+  .day-on     { @apply border-accent bg-accent text-on-accent; }
+  .day-off    { @apply text-ink-3; }
+  .step {
+    @apply grid h-[30px] w-[30px] place-items-center rounded-lg border border-line text-ink no-underline hover:border-accent;
+  }
+
+  /* The slot list. */
+  .times      { @apply mt-2.5 grid gap-1.5; }
+  .time {
+    @apply block rounded-lg border border-line-firm bg-surface px-3 py-2.5 text-center text-[13px] text-ink no-underline hover:border-accent hover:text-accent-ink;
+  }
+
+  .nav        { @apply flex gap-1 px-5 pb-3; }
+  .nav a      { @apply rounded-lg px-2.5 py-1.5 text-[13px] text-ink-2 no-underline hover:text-ink; }
+  .nav .on    { @apply bg-accent-soft text-accent-ink; }
+
+  .bar        { @apply border-b border-line bg-surface; }
+  .brand      { @apply inline-block px-5 py-3.5 font-bold text-ink no-underline; }
+
+  /* A rule with a word in it, for "or continue with". */
+  .or         { @apply flex items-center gap-2.5 text-xs text-ink-3; }
+  .or::before, .or::after { content: ""; @apply h-px flex-1 bg-line; }
+
+  ul.plain    { @apply m-0 pl-[18px] text-[13px] text-ink-2; }
+}
+
+/*
+ * Motion.
+ *
+ * The brochure ships no framework, so navigation used to be a full page
+ * load with the white flash that comes with it — which reads as slower than
+ * a React app even when the server responds in 8ms. These are the native
+ * replacements, and they are better than client-side routing rather than a
+ * substitute for it: a prerendered page is already parsed when it is asked
+ * for, and there is no hydration pass afterwards.
+ *
+ * Everything here is progressive. A browser without view transitions gets
+ * the ordinary navigation it always had.
+ */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(root) {
+  animation: page-in 220ms cubic-bezier(0, 0, 0.2, 1) both;
+}
+
+@keyframes page-out {
+  to { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* The header is continuous across pages, so it should not cross-fade with
+   the rest — naming it takes it out of the root snapshot and holds it still. */
+.site-head {
+  view-transition-name: site-head;
+}
+::view-transition-old(site-head),
+::view-transition-new(site-head) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* htmx swaps inside a page (slots, search results) get the same treatment,
+   so a partial update and a navigation feel like one system. */
+::view-transition-old(slot-panel) {
+  animation: fade-out 90ms ease both;
+}
+::view-transition-new(slot-panel) {
+  animation: fade-in 160ms ease both;
+}
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+
+@layer components {
+  /* Interactive affordances. Short, and on transform/opacity only, so they
+     stay on the compositor and never cause layout. */
+  .cta, .cta-ghost, .cta-dark, .btn, .chip, .tile, .clip, .price {
+    @apply transition-[transform,box-shadow,background-color,border-color,color] duration-150 ease-out;
+  }
+  .cta:active, .btn:active, .chip:active {
+    @apply scale-[0.97];
+  }
+
+  /* A slot list arriving from the server, staggered just enough to read as
+     "these appeared" rather than "the page redrew". */
+  .times > * {
+    animation: rise 220ms cubic-bezier(0, 0, 0.2, 1) both;
+  }
+  .times > *:nth-child(1)  { animation-delay: 0ms; }
+  .times > *:nth-child(2)  { animation-delay: 15ms; }
+  .times > *:nth-child(3)  { animation-delay: 30ms; }
+  .times > *:nth-child(4)  { animation-delay: 45ms; }
+  .times > *:nth-child(5)  { animation-delay: 60ms; }
+  .times > *:nth-child(6)  { animation-delay: 75ms; }
+  .times > *:nth-child(n+7) { animation-delay: 90ms; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+/* htmx marks in-flight requests. A request that resolves in 20ms should not
+   flash a spinner, so the indicator waits before it appears. */
+.htmx-request .htmx-indicator { opacity: 1; }
+.htmx-indicator { opacity: 0; transition: opacity 120ms ease 180ms; }
+
+/*
+ * Anyone who has asked their system for less motion gets none of it. This
+ * includes the view transitions, which are animations like any other.
+ */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .times > * { animation: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

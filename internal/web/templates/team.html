@@ -1,0 +1,84 @@
+{{define "team"}}
+<section class="stack">
+  <h1>Team</h1>
+
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  <div class="card rows">
+    {{range .Team}}
+    <div class="row">
+      <span class="grow">
+        <strong>{{.Name}}</strong>{{if .Deactivated}} <span class="pill">removed</span>{{end}}<br>
+        <span class="muted">{{.Email}}</span>
+      </span>
+      <span class="pill{{if eq .Role "owner"}} pill-good{{end}}">{{.Role}}</span>
+    </div>
+    {{end}}
+  </div>
+
+  {{if .Pending}}
+  <h2>Invited, not yet joined</h2>
+  <div class="card rows">
+    {{range .Pending}}
+    <div class="row">
+      <span class="grow muted">{{.Email}}</span>
+      <span class="pill">{{.Role}}</span>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+
+  <div class="card stack">
+    <h2>Invite somebody</h2>
+    <p class="muted">They'll get a link that works once and expires in a week. It only
+      works for the address you enter here.</p>
+    <form class="stack-sm" method="post" action="/team"
+          hx-post="/team" hx-target="#main">
+      <input class="input" type="email" name="email" required placeholder="their@email.com">
+      <select class="input" name="role" aria-label="Role">
+        <option value="instructor">Instructor</option>
+        <option value="owner">Owner</option>
+      </select>
+      <button class="btn" type="submit">Send invitation</button>
+    </form>
+  </div>
+</section>
+{{end}}
+
+{{define "accept"}}
+<section class="narrow stack">
+  <h1>Join {{.SchoolName}}</h1>
+
+  {{if .Error}}
+    <div class="note note-bad" role="alert">{{.Error}}</div>
+    <a href="/login">Go to log in</a>
+  {{else}}
+    <div class="card stack">
+      <p>You've been invited to join as an <strong>{{.Invitation.Role}}</strong>.</p>
+      <p class="muted">This invitation is for <strong>{{.Invitation.Email}}</strong>.</p>
+
+      {{if .SignedIn}}
+        {{if eq .YourEmail .Invitation.Email}}
+          <form method="post" action="/accept-invite" hx-post="/accept-invite" hx-target="#main">
+            <input type="hidden" name="token" value="{{.Token}}">
+            <button class="btn" type="submit">Accept and join</button>
+          </form>
+        {{else}}
+          {{/* The invitation names an address; this is somebody else. */}}
+          <div class="note note-warn">
+            You're signed in as {{.YourEmail}}, but this invitation is for
+            {{.Invitation.Email}}. Sign in as that person to accept it.
+          </div>
+          <form method="post" action="/logout"><button class="btn btn-quiet">Log out</button></form>
+        {{end}}
+      {{else}}
+        <a class="btn center" href="/login?returnTo=/accept-invite?token={{.Token}}">
+          Log in to accept</a>
+        <a class="muted center" href="/signup?returnTo=/accept-invite?token={{.Token}}">
+          Or create an account</a>
+      {{end}}
+    </div>
+  {{end}}
+</section>
+{{end}}

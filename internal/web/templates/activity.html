@@ -1,0 +1,23 @@
+{{define "activity"}}
+<section class="stack">
+  <h1>Activity</h1>
+  <p class="muted">Who changed what. This log is append-only — nothing here can be edited
+    or removed, which is what makes it worth keeping.</p>
+
+  {{if not .Rows}}
+    <p class="muted">Nothing recorded yet.</p>
+  {{else}}
+  <div class="card rows">
+    {{range .Rows}}
+    <div class="row">
+      <span class="grow">
+        {{.Summary}}<br>
+        <span class="muted">{{.ActorName}} · {{.ActorType}} · {{.Action}}</span>
+      </span>
+      <span class="muted">{{.CreatedAt}}</span>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+</section>
+{{end}}

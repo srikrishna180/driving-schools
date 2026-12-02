@@ -1,0 +1,70 @@
+{{define "my-credit"}}
+<section class="stack">
+
+  <h1>Your credit</h1>
+
+  <div class="card card-body">
+    <p class="label">Balance</p>
+    <p class="tabular" style="font-size:28px;font-weight:600;margin:4px 0 0">{{money .Balance}}</p>
+    <p class="muted">Credit is used automatically next time you book.</p>
+  </div>
+
+  {{/*
+    The ledger, not a balance column. Debits are negative amounts, so the
+    balance is a plain SUM — and this list is why it is what it is, which
+    is the question people actually have.
+  */}}
+  <h2>History</h2>
+  {{if not .Entries}}
+    <p class="muted">No credit yet.</p>
+  {{else}}
+  <div class="card rows">
+    {{range .Entries}}
+    <div class="row">
+      <span class="grow">
+        {{if .Note}}{{.Note}}{{else}}{{if gt .Amount 0.0}}Credit{{else}}Used{{end}}{{end}}
+        <br><span class="muted">{{.CreatedAt}}{{if .NonCash}} · not cash{{end}}</span>
+      </span>
+      <strong class="tabular {{if lt .Amount 0.0}}muted{{end}}">
+        {{if gt .Amount 0.0}}+{{end}}{{money .Amount}}
+      </strong>
+      <span class="muted tabular">{{money .Running}}</span>
+    </div>
+    {{end}}
+  </div>
+  <p class="muted">The right-hand column is your balance after each line.</p>
+  {{end}}
+</section>
+{{end}}
+
+{{define "waitlist-joined"}}
+<div class="note note-good" role="status">
+  You're on the waiting list for {{formatDateLong .}}. We'll email you if a time opens up.
+</div>
+{{end}}
+
+{{define "booking-success"}}
+<section class="narrow stack center">
+  {{if .Found}}
+    <h1>Payment received</h1>
+    <p class="muted">Your lesson on {{formatDateTimeLong .StartTime}}{{if .Instructor}} with {{.Instructor}}{{end}} is confirmed.</p>
+    <p class="muted">Times shown in {{.Timezone}}.</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="/my-bookings">My bookings</a>
+      <a class="btn btn-quiet" href="/my-bookings/{{.BookingID}}/receipt">Receipt</a>
+    </div>
+  {{else}}
+    {{/*
+      Stripe's redirect can arrive before its own webhook. Saying "confirmed"
+      here would be claiming something the database has not yet been told,
+      so this says what is actually true.
+    */}}
+    <h1>Payment received</h1>
+    <p class="muted">We have your payment. The booking is being written now — it will
+      appear in your bookings within a moment.</p>
+    <div class="actions" style="justify-content:center">
+      <a class="btn" href="/my-bookings">My bookings</a>
+    </div>
+  {{end}}
+</section>
+{{end}}

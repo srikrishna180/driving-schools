@@ -1,0 +1,53 @@
+{{define "login"}}
+<div class="grid gap-1">
+  <h1 class="font-head text-xl font-bold tracking-tight">Log in</h1>
+  <p class="text-sm text-ink-2">Learners and instructors use the same door.</p>
+</div>
+<div id="login-form">{{template "login-form" .}}</div>
+{{end}}
+
+{{/*
+  The form is its own template so a failed attempt swaps only this, keeping
+  what the person typed. Re-rendering the page would clear the field they
+  just filled in.
+*/}}
+{{define "login-form"}}
+{{/* No card class: the pre-auth shell already is the card. */}}
+<form class="grid gap-4" method="post" action="/login"
+      hx-post="/login" hx-target="#login-form" hx-swap="innerHTML">
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+  <input type="hidden" name="returnTo" value="{{.ReturnTo}}">
+
+  <label class="grid gap-1.5">
+    <span class="label">Email</span>
+    <input class="input" type="email" name="email" value="{{.Email}}"
+           autocomplete="email" required autofocus>
+  </label>
+
+  <label class="grid gap-1.5">
+    <span class="label">Password</span>
+    <input class="input" type="password" name="password"
+           autocomplete="current-password" required>
+  </label>
+
+  <button class="btn w-full py-2.5" type="submit">Log in</button>
+  <a class="text-center text-[13px] text-ink-2 no-underline hover:text-ink" href="/forgot-password">Forgotten your password?</a>
+
+  {{if .Google}}
+  <div class="or"><span>or</span></div>
+  {{/*
+    A plain link, not an htmx request: this leaves the site entirely, and a
+    fetch() cannot follow a cross-origin redirect to Google's consent screen.
+  */}}
+  <a class="btn btn-quiet w-full py-2.5" href="/api/auth/signin/google?returnTo={{.ReturnTo}}">
+    <svg class="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.6Z"/>
+      <path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3C3.7 21 7.6 23.5 12 23.5Z"/>
+      <path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4l3.8-3Z"/>
+      <path fill="#EA4335" d="M12 4.9c1.7 0 3.2.6 4.4 1.7l3.3-3.3C17.7 1.4 15.1.5 12 .5 7.6.5 3.7 3 1.8 6.8l3.8 3c.9-2.7 3.4-4.9 6.4-4.9Z"/>
+    </svg>
+    Continue with Google
+  </a>
+  {{end}}
+</form>
+{{end}}

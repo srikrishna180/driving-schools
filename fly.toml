@@ -1,0 +1,52 @@
+# Fly deployment for one customer's booking app, Go edition.
+#
+# One machine, always on, with a volume for the SQLite file. This app cannot
+# scale to zero or run two instances: SQLite is a single file with a single
+# writer, and the outbound calendar feed is polled by Google at times nobody
+# controls. Both want a process that is simply always there.
+#
+# Clone this per customer: change `app`, the region if they are elsewhere,
+# and set that customer's secrets with `fly secrets set`.
+
+app = "drive-academy-go"
+primary_region = "syd"
+
+[build]
+
+[env]
+  PORT = "8080"
+  DATABASE_PATH = "/data/app.db"
+  APP_ENV = "production"
+
+# Destroying this volume destroys the business's bookings.
+[[mounts]]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    # The health endpoint touches the database on purpose: a process that is
+    # up but cannot read its own data is not healthy, and reporting
+    # otherwise keeps a broken release in service.
+    grace_period = "5s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "4s"
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+    hard_limit = 400
+
+[[vm]]
+  size = "shared-cpu-1x"
+  # The Go binary idles around 15MB resident against Node's ~125MB, so this
+  # has room to spare where the TypeScript app needed 256.
+  memory = "256mb"

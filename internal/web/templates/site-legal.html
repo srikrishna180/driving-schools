@@ -1,0 +1,174 @@
+{{define "m-terms"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Legal</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Terms of service</h1>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">By using this website ("Service") you agree to be bound by these Terms of Service with
+      Drive Academy &ndash; ABN 17 350 895 401. Drive Academy reserves the right to update and
+      change the Terms of Service without notice.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Account terms</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>This page contains the most current version of the Terms of Service.</li>
+      <li>You agree that Drive Academy can send you booking reminders, relevant information and
+        other marketing via phone, SMS and/or email. You can opt out of any marketing.</li>
+      <li>You are responsible for maintaining the security of your account and password. Drive
+        Academy cannot and will not be liable for any loss or damage from your failure to comply
+        with this security obligation.</li>
+      <li>By purchasing from Drive Academy, you agree not to initiate any credit card chargeback,
+        or dispute any payment made for services, products, digital goods, vouchers or gift cards
+        purchased, except in cases of proven fraud or unauthorised transactions. All disputes must
+        be resolved directly with Drive Academy.</li>
+      <li>You must not post or submit false information to the Service.</li>
+      <li>You must not use the Service for any illegal or unauthorised purpose, including violating
+        any laws in your jurisdiction such as copyright laws.</li>
+      <li>You are responsible for all activity that occurs from your account. Accounts registered
+        by "bots" or other automated methods are not permitted and will be removed.</li>
+      <li>Drive Academy has the right to suspend or terminate your account, refuse any current or
+        future use of the Service, or any other Drive Academy service, for any reason.</li>
+      <li>Violation of any of the terms or general conditions may result in termination of your
+        account.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Cancellation rates</h2>
+    {{/* Generated from the same schedule that charges the fee. Written out
+         by hand, this list said 10% inside 24 hours while the software
+         took 100%, and nothing connected the two. */}}
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">Cancelling, not attending or rescheduling a booking with more than
+      {{hours .NoticeWindow}} notice costs nothing. Inside that, the following charges apply:</p>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      {{range .Cancellation}}
+      <li>Less than {{hours .WithinHours}} notice before the booking will forfeit
+        {{feeAmount .FeeType .FeeValue}} of the booking fee.</li>
+      {{end}}
+    </ul>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">A cancellation does not automatically refund payment of products or services. Any amount not
+      subject to the cancellation fee is credited towards your account balance at Drive Academy.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Refund policy</h2>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">All refunds must be resolved directly with Drive Academy.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Modifications to services and prices</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>Drive Academy reserves the right at any time and from time to time to modify or
+        discontinue, temporarily or permanently, the Service (or any part thereof) with or without
+        notice.</li>
+      <li>Prices of all services are subject to change with or without notice.</li>
+      <li>Drive Academy shall not be liable to you or to any third party for any modification,
+        price change, suspension or discontinuance of the Service.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Vouchers</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>Vouchers are non-refundable and cannot be redeemed for cash.</li>
+      <li>Unused vouchers cannot be transferred between clients.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Fees</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>Credit card security is implemented using secure SSL encryption on all transactions and
+        processed using a secure, trusted, PCI compliant payment gateway used by Drive Academy for
+        payment processing.</li>
+      <li>All fees and transactions are in Australian Dollars.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">General conditions</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>Your use of this website is at your sole risk. The website is provided on an "as is" and
+        "as available" basis.</li>
+      <li>You agree not to reproduce, duplicate, copy, sell, resell or exploit any portion of the
+        website, use of the website, or access to the website without the express written
+        permission of Drive Academy.</li>
+      <li>Verbal, physical, written or other abuse (including threats of abuse or retribution) of
+        any Drive Academy customer, employee, member, instructor, officer or external contractor
+        will result in immediate account termination.</li>
+      <li>You must not transmit any worms or viruses or any code of a destructive nature.</li>
+      <li>You understand that Drive Academy uses third-party vendors and hosting partners to
+        provide the necessary hardware, software, networking, storage and related technology
+        required to run the website.</li>
+      <li>Drive Academy does not warrant that (i) the website will meet your specific requirements,
+        (ii) the website will be uninterrupted, timely, secure or error-free, (iii) the results
+        that may be obtained from the use of the website will be accurate or reliable, (iv) the
+        quality of any products, websites, information or other material purchased or obtained by
+        you through the website will meet your expectations, and (v) any errors in the website will
+        be corrected.</li>
+      <li>You expressly understand and agree that Drive Academy shall not be liable for any direct,
+        indirect, incidental, special, consequential or exemplary damages, including but not
+        limited to damages for loss of profits, goodwill, use, data or other intangible losses
+        (even if Drive Academy has been advised of the possibility of such damages), resulting
+        from: the use or the inability to use the website; the cost of procurement of substitute
+        goods and services resulting from any goods, data, information or services purchased or
+        obtained or messages received or transactions entered into through or from the website;
+        unauthorised access to or alteration of your transmissions or data; statements or conduct
+        of any third party on the website; or any other matter relating to the website.</li>
+    </ul>
+
+    <p class="mt-10 text-xs text-slate-500">Questions about these terms? Email
+      <a href="mailto:{{.Site.Email}}" class="font-semibold text-brand hover:underline">{{.Site.Email}}</a>.</p>
+  </div>
+</main>
+{{end}}
+
+{{define "m-privacy"}}
+<main class="min-h-screen bg-white">
+  <div class="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">Legal</p>
+    <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-900">Privacy policy</h1>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">This Privacy Policy explains how Drive Academy collects, uses and protects your personal
+      information when you use our website or communicate with us.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">What is collected</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>Drive Academy collects your personal information when you use the website and communicate
+        by email or phone. This information can include your name, contact information, phone
+        numbers and payment information.</li>
+      <li>We may also collect non-personal information such as your IP address, browser version and
+        operating system, which may be released in anonymous form, such as a report publishing our
+        website usage trends.</li>
+      <li>Any credit card details are processed securely in a PCI compliant payment gateway using a
+        secure HTTPS internet connection.</li>
+      <li>Like most websites, Drive Academy uses cookies to store a user's website preferences. If
+        you do not wish to have cookies placed on your device, you should set your browser to
+        refuse cookies before using our website, with the drawback that certain features may not
+        function properly without cookies.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">How your information is used</h2>
+    <ul class="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600">
+      <li>The personal information collected is used for billing, identification, authentication,
+        service improvement, research and website development.</li>
+      <li>Drive Academy will not share your personal information with anyone except to provide the
+        requested services, develop our products, protect our rights, assist with a lawful
+        investigation, comply with the law, or to contact you.</li>
+      <li>Some third-party service providers (such as website hosts, payment service providers and
+        backup service providers) may have access to personal information held by us that: need to
+        know that information in order to process it on behalf of Drive Academy or to provide
+        services available at the Drive Academy website; and have agreed not to disclose it to
+        others.</li>
+      <li>Aggregated non-personal data collected by Drive Academy may be shared with third parties
+        in order to improve the Drive Academy website.</li>
+    </ul>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Social media</h2>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">Drive Academy may tag you in a photo on social media or include your Facebook profile photo
+      if you leave a testimonial. You can request for a photo not to be displayed or shared.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Business transfers</h2>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">If Drive Academy is acquired, or in the unlikely event that it goes out of business or
+      enters bankruptcy, user information would be one of the assets transferred or acquired by a
+      third party. You acknowledge that such transfers may occur, and that any acquirer of Drive
+      Academy may continue to use your personal information as set forth in this policy.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Privacy policy changes</h2>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">Although most changes are likely to be minor, Drive Academy may change this Privacy Policy
+      from time to time, at its sole discretion. We encourage users to check this page frequently
+      for any updates. Your continued use of this site after any change in the Privacy Policy will
+      constitute your acceptance of such changes.</p>
+
+    <h2 class="mt-10 text-lg font-bold text-slate-900">Questions or complaints</h2>
+    <p class="mt-3 text-sm leading-relaxed text-slate-600">Your privacy is taken seriously. You can contact Drive Academy anytime at
+      <a href="mailto:{{.Site.Email}}" class="font-semibold text-brand hover:underline">{{.Site.Email}}</a> with any questions or complaints
+      regarding how your personal information is handled.</p>
+  </div>
+</main>
+{{end}}

@@ -1,0 +1,81 @@
+{{define "reschedule"}}
+<section class="stack">
+  <div>
+    <h1>Move your lesson</h1>
+    <p class="muted">Times shown in {{.Timezone}}</p>
+  </div>
+
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{/* What they booked, stated plainly. Moving keeps the price and the
+       instructor: this is the same lesson at a different time, not a new
+       one, so neither is offered as a choice here. */}}
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Currently booked</span>
+    </div>
+    <div class="card-body stack-sm">
+      <p style="margin:0;font-weight:600">{{formatDateTimeLong .Current}}</p>
+      <p class="muted">{{.Minutes}} minutes with {{.Instructor}} · {{money .Price}}</p>
+      <p class="muted">You keep this price and instructor. There is no fee to move.</p>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <div class="card-body">
+        <div class="month">
+          <a class="step" href="/my-bookings/{{.BookingID}}/reschedule?month={{.PrevMonth}}"
+             hx-get="/my-bookings/{{.BookingID}}/reschedule?month={{.PrevMonth}}"
+             hx-target="#main" hx-push-url="true" aria-label="Previous month">‹</a>
+          <strong>{{.MonthLabel}}</strong>
+          <span class="spacer"></span>
+          <a class="step" href="/my-bookings/{{.BookingID}}/reschedule?month={{.NextMonth}}"
+             hx-get="/my-bookings/{{.BookingID}}/reschedule?month={{.NextMonth}}"
+             hx-target="#main" hx-push-url="true" aria-label="Next month">›</a>
+        </div>
+
+        <div class="month-grid" role="grid">
+          {{range .Weekdays}}<div class="dow">{{.}}</div>{{end}}
+          {{range .Days}}
+            {{if .Available}}
+          <a class="day{{if not .InMonth}} dim{{end}}{{if eq .Date $.Date}} day-on{{end}}"
+             href="/my-bookings/{{$.BookingID}}/reschedule?date={{.Date}}"
+             hx-get="/my-bookings/{{$.BookingID}}/reschedule/slots?date={{.Date}}"
+             hx-target="#reschedule-times"
+             hx-push-url="/my-bookings/{{$.BookingID}}/reschedule?date={{.Date}}">{{.DayOfMonth}}</a>
+            {{else}}
+          <span class="day day-off{{if not .InMonth}} dim{{end}}" aria-disabled="true">{{.DayOfMonth}}</span>
+            {{end}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body" id="reschedule-times">
+        {{template "reschedule-times" .}}
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}
+
+{{define "reschedule-times"}}
+{{if not .Date}}
+  <p class="muted">Pick a day to see what's free.</p>
+{{else if not .Times}}
+  <p class="label">{{formatDateLong .Date}}</p>
+  <p class="muted">Nothing free that day.</p>
+{{else}}
+  <p class="label">{{formatDateLong .Date}}</p>
+  <p class="muted">{{len .Times}} {{plural (len .Times) "time" "times"}} available</p>
+  {{/* A POST, not a link: moving a booking changes it, and a GET that
+       changes something is one the browser may repeat on a back button. */}}
+  <form method="post" action="/my-bookings/{{.BookingID}}/reschedule" class="times">
+    {{range .Times}}
+    <button class="time" type="submit" name="start" value="{{.}}">{{formatTime (clockOf .)}}</button>
+    {{end}}
+  </form>
+{{end}}
+{{end}}

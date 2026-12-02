@@ -1,0 +1,325 @@
+package web
+
+import (
+	"database/sql"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/srikrishna180/driving-schools/internal/booking"
+	"github.com/srikrishna180/driving-schools/internal/domain"
+	"github.com/srikrishna180/driving-schools/internal/hx"
+)
+
+// Settings.
+//
+// Owner-only, enforced at the route. CLAUDE.md records why that matters:
+// instructors used to see every colleague's hourly rate and email here,
+// disabled in the markup so the action refused their submit — but the data
+// was still on screen and in the response. Hiding a field in the template is
+// not enough; it must not be sent.
+//
+// The cancellation scale is shown but not editable. It is the same text as
+// the published terms of service, so changing it is a deploy and a notice to
+// customers, not a setting somebody clicks — see internal/config.
+
+type staffSetting struct {
+	ID          string
+	Name        string
+	Email       string
+	Role        string
+	HourlyRate  float64
+	Deactivated bool
+	// Self marks the viewer's own row, which cannot be removed: removing
+	// yourself would lock the school out of its own settings.
+	Self bool
+}
+
+type settingsView struct {
+	Title      string
+	SchoolName string
+	Staff      Staff
+	Nav        string
+
+	Timezone string
+	Team     []staffSetting
+
+	// The published scale, for display.
+	Cancellation []domain.FeeTier
+	NoticeWindow float64
+
+	Message string
+	Error   string
+}
+
+func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
+	view, err := s.buildSettings(r, "", "")
+	if err != nil {
+		fail(w, r, http.StatusInternalServerError, "Couldn't load settings.")
+		return
+	}
+	s.renderApp(w, r, "settings", view, "settings")
+}
+
+func (s *Server) buildSettings(r *http.Request, message, errMsg string) (settingsView, error) {
+	st := staffFrom(r)
+	_, schoolName, tz, err := s.tenant()
+	if err != nil {
+		return settingsView{}, err
+	}
+
+	v := settingsView{
+		Title:      "Settings",
+		SchoolName: schoolName,
+		Staff:      st,
+		Nav:        "settings",
+		Timezone:   tz,
+		Message:    message,
+		Error:      errMsg,
+	}
+
+	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	for i := 0; i < len(tiers); i++ {
+		for j := i + 1; j < len(tiers); j++ {
+			if tiers[j].WithinHours > tiers[i].WithinHours {
+				tiers[i], tiers[j] = tiers[j], tiers[i]
+			}
+		}
+	}
+	v.Cancellation = tiers
+	v.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers})
+
+	// Deactivated staff are listed too: history keeps naming them, and
+	// taking somebody back has to be possible from here.
+	rows, err := s.db.Query(`
+		SELECT id, name, COALESCE(email, ''), role, hourly_rate,
+		       deactivated_at IS NOT NULL
+		FROM instructors WHERE tenant_id = ?
+		ORDER BY deactivated_at IS NOT NULL, role != 'owner', name`, st.TenantID)
+	if err != nil {
+		return v, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var m staffSetting
+		if err := rows.Scan(&m.ID, &m.Name, &m.Email, &m.Role,
+			&m.HourlyRate, &m.Deactivated); err != nil {
+			return v, err
+		}
+		m.Self = m.ID == st.InstructorID
+		v.Team = append(v.Team, m)
+	}
+	return v, rows.Err()
+}
+
+func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+
+	redraw := func(message, errMsg string, status int) {
+		view, err := s.buildSettings(r, message, errMsg)
+		if err != nil {
+			fail(w, r, http.StatusInternalServerError, "Couldn't load settings.")
+			return
+		}
+		renderNamed(w, r, "settings", view, status)
+	}
+
+	switch r.FormValue("intent") {
+
+	case "school":
+		name := strings.TrimSpace(r.FormValue("name"))
+		if name == "" {
+			redraw("", "The school needs a name.", http.StatusBadRequest)
+			return
+		}
+		tz := strings.TrimSpace(r.FormValue("timezone"))
+		// A zone the machine cannot resolve would silently fall back and
+		// shift every displayed time, so it is checked before saving.
+		if !domain.KnownZone(tz) {
+			redraw("", "That timezone isn't one this server knows.", http.StatusBadRequest)
+			return
+		}
+		if _, err := s.db.Exec(`UPDATE tenants SET name = ?, timezone = ? WHERE id = ?`,
+			name, tz, st.TenantID); err != nil {
+			redraw("", "Couldn't save that.", http.StatusInternalServerError)
+			return
+		}
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.school", "School details changed", "tenant", st.TenantID, s.now())
+		redraw("Saved.", "", http.StatusOK)
+
+	case "rate":
+		id := r.FormValue("instructor")
+		rate, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("rate")), 64)
+		if err != nil || rate < 0 {
+			redraw("", "An hourly rate has to be a number.", http.StatusBadRequest)
+			return
+		}
+		if _, err := s.db.Exec(`UPDATE instructors SET hourly_rate = ?
+		                        WHERE id = ? AND tenant_id = ?`, rate, id, st.TenantID); err != nil {
+			redraw("", "Couldn't save that rate.", http.StatusInternalServerError)
+			return
+		}
+		// Existing bookings keep the price they were sold at: this changes
+		// what the next booking costs, not what somebody already paid.
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.rate", "Hourly rate changed to "+money(rate),
+			"instructor", id, s.now())
+		redraw("Rate saved. Bookings already taken keep their price.", "", http.StatusOK)
+
+	case "remove":
+		s.removeStaff(w, r, st, redraw)
+
+	case "restore":
+		id := r.FormValue("instructor")
+		// Reactivates the existing row rather than inserting a second.
+		// instructors_user_id_unique forbids that, and their past lessons
+		// point at the original.
+		if _, err := s.db.Exec(`UPDATE instructors SET deactivated_at = NULL
+		                        WHERE id = ? AND tenant_id = ?`, id, st.TenantID); err != nil {
+			redraw("", "Couldn't bring them back.", http.StatusInternalServerError)
+			return
+		}
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"staff.restored", "Brought back onto the team", "instructor", id, s.now())
+		redraw("They're back on the team, with a blank working week.", "", http.StatusOK)
+
+	case "transfer":
+		s.transferOwnership(w, r, st, redraw)
+
+	default:
+		redraw("", "Unknown action.", http.StatusBadRequest)
+	}
+}
+
+// removeStaff deactivates somebody.
+//
+// Never deletes the row: bookings, cancellations and the refund audit log
+// reference it, and "who taught this lesson" has to stay answerable.
+func (s *Server) removeStaff(w http.ResponseWriter, r *http.Request, st Staff,
+	redraw func(string, string, int)) {
+
+	id := r.FormValue("instructor")
+	if id == st.InstructorID {
+		redraw("", "You can't remove yourself. Transfer ownership first.", http.StatusBadRequest)
+		return
+	}
+
+	var role string
+	var already sql.NullString
+	err := s.db.QueryRow(`SELECT role, deactivated_at FROM instructors
+	                      WHERE id = ? AND tenant_id = ?`, id, st.TenantID).Scan(&role, &already)
+	if errors.Is(err, sql.ErrNoRows) {
+		redraw("", "That person isn't on the team.", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		redraw("", "Couldn't check that person.", http.StatusInternalServerError)
+		return
+	}
+	if role == "owner" {
+		// There is no database constraint stopping a school having two
+		// owners or none, and either breaks every role check in the app.
+		redraw("", "Transfer ownership before removing the owner.", http.StatusBadRequest)
+		return
+	}
+	if already.Valid {
+		redraw("", "They've already been removed.", http.StatusBadRequest)
+		return
+	}
+
+	// Clears forward-looking scheduling only. Past rows stay: they explain
+	// history. Time off dated in the past is left alone for the same reason.
+	today := domain.TodayIn(s.timezone(), s.now())
+	err = s.db.Tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`UPDATE instructors SET deactivated_at = CURRENT_TIMESTAMP
+		                      WHERE id = ?`, id); err != nil {
+			return err
+		}
+		for _, stmt := range []struct {
+			sql  string
+			args []any
+		}{
+			{`DELETE FROM availability_templates WHERE instructor_id = ?`, []any{id}},
+			{`DELETE FROM extra_availability WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
+			{`DELETE FROM blocked_dates WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
+			{`DELETE FROM waitlist_entries WHERE instructor_id = ?`, []any{id}},
+		} {
+			if _, err := tx.Exec(stmt.sql, stmt.args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		redraw("", "Couldn't remove them.", http.StatusInternalServerError)
+		return
+	}
+
+	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+		"staff.removed", "Removed from the team", "instructor", id, s.now())
+	redraw("Removed. Their past lessons still name them.", "", http.StatusOK)
+}
+
+// transferOwnership hands the school to somebody else.
+//
+// Both role changes happen in one transaction: there is no constraint
+// stopping a school having two owners or none, and either would break every
+// role check in the app. The person doing it loses their own owner powers
+// the moment it lands, and only the new owner can transfer it back.
+func (s *Server) transferOwnership(w http.ResponseWriter, r *http.Request, st Staff,
+	redraw func(string, string, int)) {
+
+	id := r.FormValue("instructor")
+	if id == st.InstructorID {
+		redraw("", "You already own this school.", http.StatusBadRequest)
+		return
+	}
+
+	var name string
+	var deactivated sql.NullString
+	err := s.db.QueryRow(`SELECT name, deactivated_at FROM instructors
+	                      WHERE id = ? AND tenant_id = ?`, id, st.TenantID).Scan(&name, &deactivated)
+	if errors.Is(err, sql.ErrNoRows) {
+		redraw("", "That person isn't on the team.", http.StatusNotFound)
+		return
+	}
+	if err != nil {
+		redraw("", "Couldn't check that person.", http.StatusInternalServerError)
+		return
+	}
+	if deactivated.Valid {
+		redraw("", "You can't hand the school to somebody who has been removed.",
+			http.StatusBadRequest)
+		return
+	}
+
+	err = s.db.Tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`UPDATE instructors SET role = 'instructor' WHERE id = ?`,
+			st.InstructorID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(`UPDATE instructors SET role = 'owner' WHERE id = ?`, id)
+		return err
+	})
+	if err != nil {
+		redraw("", "Couldn't transfer ownership.", http.StatusInternalServerError)
+		return
+	}
+
+	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+		"staff.ownership", "Ownership transferred to "+name, "instructor", id, s.now())
+
+	// The page they are on is now one they may not see, so send them
+	// somewhere they may. Re-rendering settings would 404 on the next click
+	// and read as a bug rather than as the transfer working.
+	hx.SeeOther(w, r, "/dashboard")
+}
+
+// timezone is the school's zone, for date arithmetic.
+func (s *Server) timezone() string {
+	_, _, tz, _ := s.tenant()
+	return tz
+}

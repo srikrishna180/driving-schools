@@ -1,0 +1,26 @@
+# Stylesheet build tooling. The generated CSS IS committed — the binary
+# embeds it, so production and the deploy host never run Node.
+node_modules/
+
+# Editor
+.idea/
+.vscode/
+.DS_Store
+
+# Local databases. The schema comes from the TypeScript app's drizzle/
+# directory; a copy of real bookings must never land in version control.
+*.db
+*.db-shm
+*.db-wal
+data/
+
+# Secrets. Everything this app needs is read from the environment and set
+# with `fly secrets`; nothing belongs in a file here.
+.env
+.env.*
+!.env.example
+
+# Build output
+/server
+/out
+dist/
