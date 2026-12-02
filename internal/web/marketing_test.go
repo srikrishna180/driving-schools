@@ -554,3 +554,52 @@ func TestTheAuthPagesCarryNoAppNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestACustomerIsNotToldTheyWereRemoved(t *testing.T) {
+	// A learner who mistypes /dashboard was being sent to
+	// /login?removed=1 — told they had been removed from a team they were
+	// never on, and bounced out of a session that was perfectly valid.
+	s, h := testServer(t)
+	cookie := signIn(t, s, "user2@user2.com")
+
+	for _, path := range []string{"/dashboard", "/bookings", "/clients", "/settings"} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		loc := w.Header().Get("Location")
+		if strings.Contains(loc, "removed=1") {
+			t.Errorf("%s told a customer they had been removed", path)
+		}
+		if loc != "/my-bookings" {
+			t.Errorf("%s sent a customer to %q, want /my-bookings", path, loc)
+		}
+	}
+}
+
+func TestARemovedInstructorStillGetsTheExplanation(t *testing.T) {
+	// Their password still authenticates — better-auth knows nothing about
+	// instructor status — so without the explanation they sign in and
+	// bounce straight back, which is the redirect loop CLAUDE.md records.
+	s, h := testServer(t)
+
+	var email, id string
+	err := s.db.QueryRow(`SELECT u.email, i.id FROM user u JOIN instructors i ON i.user_id = u.id
+	                      WHERE i.role != 'owner' AND i.deactivated_at IS NULL LIMIT 1`).Scan(&email, &id)
+	if err != nil {
+		t.Skip("no removable instructor")
+	}
+	cookie := signIn(t, s, email)
+	s.db.Exec("UPDATE instructors SET deactivated_at = CURRENT_TIMESTAMP WHERE id = ?", id)
+	t.Cleanup(func() { s.db.Exec("UPDATE instructors SET deactivated_at = NULL WHERE id = ?", id) })
+
+	r := httptest.NewRequest("GET", "/dashboard", nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "removed=1") {
+		t.Errorf("a removed instructor was sent to %q with no explanation", loc)
+	}
+}

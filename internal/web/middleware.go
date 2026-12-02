@@ -53,9 +53,12 @@ func (s *Server) requireStaff(next http.HandlerFunc) http.HandlerFunc {
 		).Scan(&st.InstructorID, &st.TenantID, &st.Role)
 
 		if errors.Is(err, sql.ErrNoRows) {
-			// Either a customer, or someone who has been removed. The login
-			// page explains the second case rather than looping silently.
-			hx.SeeOther(w, r, "/login?removed=1")
+			// No ACTIVE instructor row, which is two different people:
+			// somebody who was removed from the team, and a customer who
+			// was never on it. Telling a learner who mistyped /dashboard
+			// that they have been "removed" is alarming and untrue, so
+			// the two are separated here.
+			hx.SeeOther(w, r, s.whereInsteadOfStaff(user.ID, r.URL.Path))
 			return
 		}
 		if err != nil {
@@ -82,4 +85,31 @@ func (s *Server) requireOwner(next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	})
+}
+
+// whereInsteadOfStaff decides where to send somebody who reached a staff
+// page without being staff.
+//
+// A removed instructor goes to the login page, which explains what
+// happened — their password still works, so without the explanation they
+// would sign in and bounce straight back here. A customer goes to their own
+// area, because they are signed in perfectly well, just not as staff.
+func (s *Server) whereInsteadOfStaff(userID, path string) string {
+	var deactivated int
+	s.db.QueryRow(`SELECT count(*) FROM instructors
+	               WHERE user_id = ? AND deactivated_at IS NOT NULL`, userID).Scan(&deactivated)
+	if deactivated > 0 {
+		return "/login?removed=1"
+	}
+
+	var isCustomer int
+	s.db.QueryRow(`SELECT count(*) FROM clients WHERE user_id = ?`, userID).Scan(&isCustomer)
+	if isCustomer > 0 {
+		return "/my-bookings"
+	}
+
+	// Signed in, but neither staff nor a customer of this school — an
+	// account that has never booked. The booking page is the only thing
+	// here for them.
+	return "/book"
 }
