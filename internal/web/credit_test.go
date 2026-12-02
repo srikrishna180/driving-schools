@@ -167,3 +167,80 @@ func TestTheSuccessPageDoesNotClaimAnUnwrittenBooking(t *testing.T) {
 		t.Error("the page confirmed a booking it could not see")
 	}
 }
+
+func TestStripeReturnsToARouteThatExists(t *testing.T) {
+	// The return_url shipped pointing at /booking/thanks, which was never
+	// a route: a guest who paid landed on a bare "404 page not found" with
+	// no idea whether their money had gone.
+	s, h := testServer(t)
+
+	// Whatever the checkout names, the app must answer it.
+	r := httptest.NewRequest("GET", "/book/confirm?instructor=x&minutes=60&start=2030-01-01T09:00", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	for _, path := range extractReturnURLs(w.Body.String()) {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code == http.StatusNotFound {
+			t.Errorf("Stripe would return the customer to %s, which 404s", path)
+		}
+	}
+	_ = s
+}
+
+func extractReturnURLs(body string) []string {
+	var out []string
+	for _, part := range strings.Split(body, "window.location.origin + '") {
+		if i := strings.Index(part, "'"); i > 0 && strings.HasPrefix(part, "/") {
+			out = append(out, part[:i])
+		}
+	}
+	return out
+}
+
+func TestAGuestIsNotSentToLoginAfterPaying(t *testing.T) {
+	// Most bookings here are guests, who have no account. Gating the
+	// landing page behind a session sent them to a login form seconds
+	// after their card was charged.
+	_, h := testServer(t)
+
+	r := httptest.NewRequest("GET", "/booking/success?payment_intent=pi_nonexistent&redirect_status=succeeded", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code == http.StatusSeeOther || w.Code == http.StatusFound {
+		t.Fatalf("a guest was redirected to %q after paying", w.Header().Get("Location"))
+	}
+	if w.Code != http.StatusOK {
+		t.Fatalf("got %d, want 200", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "Payment received") {
+		t.Error("the page does not confirm the payment")
+	}
+}
+
+func TestTheSuccessPageFindsABookingByItsPaymentIntent(t *testing.T) {
+	// That id is known only to whoever completed the payment, and it is
+	// the same identifier the webhook fulfils against — so the page and
+	// the fulfilment cannot describe different bookings.
+	s, h := testServer(t)
+	id, _ := seedBooking(t, s, "user2@user2.com", 26)
+	s.db.Exec("UPDATE bookings SET stripe_payment_intent_id = 'pi_success_test' WHERE id = ?", id)
+
+	r := httptest.NewRequest("GET", "/booking/success?payment_intent=pi_success_test&redirect_status=succeeded", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	body := w.Body.String()
+	if !strings.Contains(body, "is confirmed") {
+		t.Errorf("the booking was not resolved from its intent: %s", body[:min(400, len(body))])
+	}
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}

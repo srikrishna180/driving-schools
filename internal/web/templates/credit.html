@@ -50,8 +50,14 @@
     <p class="muted">Your lesson on {{formatDateTimeLong .StartTime}}{{if .Instructor}} with {{.Instructor}}{{end}} is confirmed.</p>
     <p class="muted">Times shown in {{.Timezone}}.</p>
     <div class="actions" style="justify-content:center">
+      {{/* A guest has no account to visit; their booking reaches them by
+           the signed link in the confirmation email instead. */}}
+      {{if .SignedIn}}
       <a class="btn" href="/my-bookings">My bookings</a>
       <a class="btn btn-quiet" href="/my-bookings/{{.BookingID}}/receipt">Receipt</a>
+      {{else}}
+      <a class="btn" href="/booking/{{.BookingID}}">View this booking</a>
+      {{end}}
     </div>
   {{else}}
     {{/*
@@ -60,10 +66,11 @@
       so this says what is actually true.
     */}}
     <h1>Payment received</h1>
-    <p class="muted">We have your payment. The booking is being written now — it will
-      appear in your bookings within a moment.</p>
+    <p class="muted">We have your payment. The booking is being written now, and your
+      confirmation email will follow in a moment.</p>
     <div class="actions" style="justify-content:center">
-      <a class="btn" href="/my-bookings">My bookings</a>
+      {{if .SignedIn}}<a class="btn" href="/my-bookings">My bookings</a>
+      {{else}}<a class="btn" href="/book">Book another</a>{{end}}
     </div>
   {{end}}
 </section>

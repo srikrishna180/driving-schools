@@ -91,30 +91,64 @@ func (s *Server) handleReceipt(w http.ResponseWriter, r *http.Request) {
 
 // handleBookingSuccess is where Stripe sends the customer back to.
 //
-// It confirms nothing by itself. The webhook is what fulfils a payment —
+// Public, deliberately. Most bookings here are made by guests, who have no
+// account and therefore no session — gating this behind one sent somebody
+// to a login form seconds after their card was charged.
+//
+// It confirms nothing by itself. The webhook is what fulfils a payment;
 // this page only reports what the database already says, because a customer
-// who closes the tab before the redirect must still get their booking, and
-// anyone can navigate here with any id.
+// who closes the tab before the redirect must still get their booking.
 func (s *Server) handleBookingSuccess(w http.ResponseWriter, r *http.Request) {
-	c := customerFrom(r)
 	_, schoolName, tz, _ := s.tenant()
 
-	id := r.URL.Query().Get("booking")
-	var v successView
-	v.Title = "Payment received — " + schoolName
-	v.SchoolName = schoolName
+	v := successView{
+		Title:      "Payment received — " + schoolName,
+		SchoolName: schoolName,
+		Timezone:   tz,
+	}
+	_, err := s.sessions.FromRequest(r)
+	v.SignedIn = err == nil
 
-	if id != "" {
-		err := s.db.QueryRow(`
-			SELECT b.start_time, b.price, COALESCE(i.name, '')
+	// Stripe appends the intent it just confirmed. That id is known only
+	// to whoever completed the payment, which is what lets this resolve a
+	// booking without a session — and it is the same identifier the
+	// webhook fulfils against, so the page and the fulfilment cannot end
+	// up describing different bookings.
+	if intent := r.URL.Query().Get("payment_intent"); intent != "" {
+		e := s.db.QueryRow(`
+			SELECT b.id, b.start_time, b.price, COALESCE(i.name, '')
 			FROM bookings b
 			LEFT JOIN instructors i ON i.id = b.instructor_id
-			WHERE b.id = ? AND b.client_id = ?`, id, c.ClientID,
-		).Scan(&v.StartTime, &v.Price, &v.Instructor)
-		v.Found = err == nil
-		v.BookingID = id
+			WHERE b.stripe_payment_intent_id = ?
+			   OR b.balance_payment_intent_id = ?`, intent, intent,
+		).Scan(&v.BookingID, &v.StartTime, &v.Price, &v.Instructor)
+		v.Found = e == nil
 	}
-	v.Timezone = tz
+
+	// A signed-in customer following their own link resolves the ordinary
+	// way, scoped to their own client row.
+	if !v.Found && v.SignedIn {
+		if c := customerFrom(r); c.ClientID != "" {
+			if id := r.URL.Query().Get("booking"); id != "" {
+				e := s.db.QueryRow(`
+					SELECT b.id, b.start_time, b.price, COALESCE(i.name, '')
+					FROM bookings b
+					LEFT JOIN instructors i ON i.id = b.instructor_id
+					WHERE b.id = ? AND b.client_id = ?`, id, c.ClientID,
+				).Scan(&v.BookingID, &v.StartTime, &v.Price, &v.Instructor)
+				v.Found = e == nil
+			}
+		}
+	}
+
+	if !v.SignedIn {
+		// The public site's chrome, which is what the guest was looking at
+		// a second ago. renderApp falls back to the pre-auth shell without
+		// a session, and that shell is the sign-in card — a payment
+		// confirmation rendered inside a login box.
+		renderPublic(w, r, "booking-success", v, s.site(r, "", "", ""))
+		return
+	}
 	s.renderApp(w, r, "booking-success", v, "bookings")
 }
 
@@ -131,4 +165,7 @@ type successView struct {
 	// being written" is a real state the page has to express honestly
 	// rather than claiming a confirmation it cannot see.
 	Found bool
+	// SignedIn gates the "my bookings" link: a guest has no account to
+	// visit, and offering one would send them to a login form.
+	SignedIn bool
 }

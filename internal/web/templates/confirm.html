@@ -101,7 +101,10 @@
       btn.disabled = true;
       stripe.confirmPayment({
         elements: elements,
-        confirmParams: { return_url: window.location.origin + '/booking/thanks' }
+        // Stripe appends ?payment_intent=…&redirect_status=… to this, which
+        // is how the landing page finds the booking without a session — a
+        // guest has none, and guests are most of the bookings here.
+        confirmParams: { return_url: window.location.origin + '/booking/success' }
       }).then(function (res) {
         if (res.error) {
           document.getElementById('pay-error').textContent = res.error.message;

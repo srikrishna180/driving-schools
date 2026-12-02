@@ -207,7 +207,8 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// page Stripe returns to.
 	mux.HandleFunc("GET /my-credit", s.requireCustomer(s.handleMyCredit))
 	mux.HandleFunc("GET /my-bookings/{id}/receipt", s.requireCustomer(s.handleReceipt))
-	mux.HandleFunc("GET /booking/success", s.requireCustomer(s.handleBookingSuccess))
+	// Public: Stripe returns guests here, and a guest has no session.
+	mux.HandleFunc("GET /booking/success", s.handleBookingSuccess)
 	mux.HandleFunc("POST /waitlist", s.requireCustomer(s.handleJoinWaitlist))
 	mux.HandleFunc("GET /my-bookings/{id}/reschedule", s.handleReschedulePage)
 	mux.HandleFunc("GET /my-bookings/{id}/reschedule/slots", s.handleRescheduleSlots)
