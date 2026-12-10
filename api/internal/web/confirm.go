@@ -279,3 +279,46 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 	hx.SeeOther(w, r, "/my-bookings")
 	_ = made
 }
+
+// bookWithCreditJSON is the same booking as bookWithCredit, for the API.
+//
+// Shares CreateConfirmed rather than reimplementing it: that function is
+// the only place a confirmed booking may be created, because it runs the
+// clash check and the insert inside one BEGIN IMMEDIATE transaction. A
+// second insert path would reintroduce the double-booking race whatever
+// the response format.
+func (s *Server) bookWithCreditJSON(r *http.Request, view confirmView,
+	details guest.Details) (string, error) {
+
+	tenantID, schoolName, _, err := s.tenant()
+	if err != nil {
+		return "", err
+	}
+
+	made, err := booking.CreateConfirmed(s.db, booking.CreateParams{
+		TenantID:       tenantID,
+		InstructorID:   view.InstructorID,
+		ClientID:       view.ClientID,
+		StartTime:      view.Start,
+		EndTime:        view.End,
+		Price:          view.Price,
+		CreditApplied:  view.CreditToUse,
+		ServiceAddress: details.Address,
+	})
+	if err != nil {
+		return "", err
+	}
+
+	// Detached and never awaited into a failure path: a booking that
+	// committed must not be reported as failed because an email bounced.
+	go s.mail.Send(context.WithoutCancel(r.Context()), email.Confirmation(email.Booking{
+		ClientName:  details.Name,
+		ClientEmail: details.Email,
+		SchoolName:  schoolName,
+		StartTime:   domain.FormatDateTimeLong(view.Start),
+		Price:       view.Price,
+		Address:     details.Address,
+	}, "lesson"))
+
+	return made.BookingID, nil
+}

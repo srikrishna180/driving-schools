@@ -11,6 +11,8 @@
   "dependencies": {
     "@react-router/node": "^8.5.4",
     "@react-router/serve": "^8.5.4",
+    "@stripe/react-stripe-js": "^8.0.0",
+    "@stripe/stripe-js": "^10.5.0",
     "isbot": "^5.1.36",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -15,6 +15,14 @@ export default [
   route("testimonials", "routes/testimonials.tsx"),
   route("service-areas", "routes/service-areas.tsx"),
   route("videos", "routes/videos.tsx"),
+  route("contact", "routes/contact.tsx"),
+  route("terms", "routes/terms.tsx"),
+  route("privacy", "routes/privacy.tsx"),
+
+  route("book", "routes/book._index.tsx"),
+  route("book/confirm", "routes/book.confirm.tsx"),
+  route("book/checkout", "routes/book.checkout.tsx"),
+  route("booking/success", "routes/booking.success.tsx"),
 
   // Same-origin passthrough for calls the browser makes itself. Loaders
   // reach the API directly and do not come through here.

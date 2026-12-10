@@ -5,9 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/srikrishna180/driving-schools/internal/config"
 	"github.com/srikrishna180/driving-schools/internal/domain"
+	"github.com/srikrishna180/driving-schools/internal/email"
+	"github.com/srikrishna180/driving-schools/internal/guest"
 	"github.com/srikrishna180/driving-schools/internal/marketing"
 )
 
@@ -315,6 +318,109 @@ func (s *Server) handleAPIViewer(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
+// handleAPIContact delivers an enquiry to the business.
+//
+// Rate limited by caller, not by the address typed: the mail always goes
+// to the same inbox, so limiting by a submitted field would let anyone
+// flood it by varying one.
+func (s *Server) handleAPIContact(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name    string `json:"name"`
+		Email   string `json:"email"`
+		Phone   string `json:"phone"`
+		Subject string `json:"subject"`
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&in); err != nil {
+		apiFail(w, http.StatusBadRequest, "That message could not be read.")
+		return
+	}
+
+	in.Name = strings.TrimSpace(in.Name)
+	in.Email = strings.TrimSpace(in.Email)
+	in.Message = strings.TrimSpace(in.Message)
+
+	switch {
+	case in.Name == "":
+		apiFail(w, http.StatusBadRequest, "Please give your name.", "name")
+		return
+	case in.Email == "" || !strings.Contains(in.Email, "@"):
+		apiFail(w, http.StatusBadRequest, "That email address doesn't look right.", "email")
+		return
+	case in.Message == "":
+		apiFail(w, http.StatusBadRequest, "Please write a message.", "message")
+		return
+	}
+
+	if !s.contactLimiter.allow(clientIP(r), s.now()) {
+		apiFail(w, http.StatusTooManyRequests,
+			"That's a lot of messages. Please try again in a few minutes, or call us.")
+		return
+	}
+
+	body := "New enquiry from the website.\n\n" +
+		"Name:    " + in.Name + "\n" +
+		"Email:   " + in.Email + "\n" +
+		"Phone:   " + in.Phone + "\n" +
+		"Subject: " + in.Subject + "\n\n" + in.Message + "\n"
+
+	// Detached and never fatal: an enquiry that failed to send is not
+	// worth an error page the visitor can do nothing about.
+	s.mail.Send(detach(r), email.Message{
+		To:      s.content.Email,
+		Subject: "Website enquiry: " + in.Subject + " (" + in.Name + ")",
+		Body:    body,
+	})
+
+	writeJSON(w, http.StatusOK, map[string]string{"sentTo": in.Email})
+}
+
+// handleAPIBookingStatus reports whether a payment has landed as a booking.
+//
+// Resolved from the payment_intent Stripe appends to its return, which is
+// known only to whoever completed the payment — that is what lets a guest
+// with no session see their own confirmation, and it is the same id the
+// webhook fulfils against, so the page and the fulfilment cannot describe
+// different bookings.
+func (s *Server) handleAPIBookingStatus(w http.ResponseWriter, r *http.Request) {
+	type found struct {
+		Found      bool   `json:"found"`
+		BookingID  string `json:"bookingId,omitempty"`
+		StartTime  string `json:"startTime,omitempty"`
+		Instructor string `json:"instructor,omitempty"`
+	}
+
+	var out found
+	if intent := r.URL.Query().Get("payment_intent"); intent != "" {
+		err := s.db.QueryRow(`
+			SELECT b.id, b.start_time, COALESCE(i.name, '')
+			FROM bookings b
+			LEFT JOIN instructors i ON i.id = b.instructor_id
+			WHERE b.stripe_payment_intent_id = ?
+			   OR b.balance_payment_intent_id = ?`, intent, intent,
+		).Scan(&out.BookingID, &out.StartTime, &out.Instructor)
+		out.Found = err == nil
+	}
+
+	// A signed-in customer following their own link, scoped to their own
+	// client row so an id from elsewhere resolves to nothing.
+	if !out.Found {
+		if user, err := s.sessions.FromRequest(r); err == nil {
+			if id := r.URL.Query().Get("booking"); id != "" {
+				e := s.db.QueryRow(`
+					SELECT b.id, b.start_time, COALESCE(i.name, '')
+					FROM bookings b
+					JOIN clients c ON c.id = b.client_id
+					LEFT JOIN instructors i ON i.id = b.instructor_id
+					WHERE b.id = ? AND c.user_id = ?`, id, user.ID,
+				).Scan(&out.BookingID, &out.StartTime, &out.Instructor)
+				out.Found = e == nil
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // --- routing --------------------------------------------------------------
 
 // apiRoutes registers the JSON API.
@@ -336,4 +442,144 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	get("/booking-options", s.handleAPIBookingOptions)
 	get("/availability", s.handleAPIAvailability)
 	get("/viewer", s.handleAPIViewer)
+
+	mux.HandleFunc("POST /api/v1/contact", s.handleAPIContact)
+
+	get("/quote", s.handleAPIQuote)
+	get("/booking-status", s.handleAPIBookingStatus)
+	mux.HandleFunc("POST /api/v1/checkout", s.handleAPICheckout)
+}
+
+// --- checkout -------------------------------------------------------------
+
+type quoteResponse struct {
+	InstructorID   string  `json:"instructorId"`
+	InstructorName string  `json:"instructorName"`
+	Minutes        int     `json:"minutes"`
+	Start          string  `json:"start"`
+	End            string  `json:"end"`
+	Price          float64 `json:"price"`
+	NeedsAddress   bool    `json:"needsAddress"`
+	SignedIn       bool    `json:"signedIn"`
+	Credit         float64 `json:"credit"`
+	CreditToUse    float64 `json:"creditToUse"`
+	DueNow         float64 `json:"dueNow"`
+	SavedDetails   bool    `json:"savedDetails"`
+	Name           string  `json:"name,omitempty"`
+	Email          string  `json:"email,omitempty"`
+	Phone          string  `json:"phone,omitempty"`
+	Address        string  `json:"address,omitempty"`
+	PublishableKey string  `json:"publishableKey,omitempty"`
+}
+
+// handleAPIQuote prices one slot.
+//
+// The price is derived here from the service and the instructor's rate —
+// never read from the request. The caller says which lesson; the amount is
+// this server's business. A hidden price field was exploitable in the
+// original app and the rule has not changed because the client is React.
+func (s *Server) handleAPIQuote(w http.ResponseWriter, r *http.Request) {
+	view, err := s.buildConfirmView(r)
+	if err != nil {
+		apiFail(w, http.StatusBadRequest, "That booking link isn't valid any more.")
+		return
+	}
+	writeJSON(w, http.StatusOK, quoteResponse{
+		InstructorID: view.InstructorID, InstructorName: view.InstructorName,
+		Minutes: view.Minutes, Start: view.Start, End: view.End,
+		Price: view.Price, NeedsAddress: view.NeedsAddress,
+		SignedIn: view.SignedIn, Credit: view.Credit,
+		CreditToUse: view.CreditToUse, DueNow: view.DueNow,
+		SavedDetails: view.SavedDetails,
+		Name:         view.Name, Email: view.Email,
+		Phone: view.Phone, Address: view.Address,
+		PublishableKey: s.stripeKey,
+	})
+}
+
+// handleAPICheckout takes the booking.
+//
+// Two outcomes, and the client branches on which field came back:
+//
+//   - "bookingId": credit covered the whole price and it is booked. No
+//     card form for $0.00 — that is how someone abandons a booking they
+//     had already paid for.
+//   - "clientSecret": Stripe is open for the remainder. Fulfilment is the
+//     webhook's job, not this response's; a customer who closes the tab
+//     must still get their lesson.
+func (s *Server) handleAPICheckout(w http.ResponseWriter, r *http.Request) {
+	view, err := s.buildConfirmView(r)
+	if err != nil {
+		apiFail(w, http.StatusBadRequest, "That booking link isn't valid any more.")
+		return
+	}
+
+	var in struct {
+		Name    string `json:"name"`
+		Email   string `json:"email"`
+		Phone   string `json:"phone"`
+		Address string `json:"address"`
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<10)).Decode(&in)
+
+	details, err := guest.ParseDetails(in.Name, in.Email, in.Phone, in.Address)
+	if err != nil {
+		apiFail(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if view.NeedsAddress && details.Address == "" {
+		apiFail(w, http.StatusUnprocessableEntity,
+			"We need to know where to collect you.", "address")
+		return
+	}
+
+	// Checked before taking money. The insert re-checks inside its own
+	// transaction; this is to avoid charging for a slot that went while
+	// they were typing.
+	if !s.slotIsFree(view.InstructorID, view.Start, view.End) {
+		apiFail(w, http.StatusConflict, "Sorry — that time was just taken. Please pick another.")
+		return
+	}
+
+	if view.SignedIn && view.DueNow <= 0 {
+		id, err := s.bookWithCreditJSON(r, view, details)
+		if err != nil {
+			apiFail(w, http.StatusConflict, "Sorry — that time was just taken. Please pick another.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"bookingId": id})
+		return
+	}
+
+	if s.stripe == nil {
+		apiFail(w, http.StatusServiceUnavailable,
+			"Card payment isn't available right now. Please call us to book.")
+		return
+	}
+
+	intent, err := s.stripe.CreateIntent(r.Context(), view.DueNow, s.cfg.Currency,
+		map[string]string{
+			// Carried by Stripe rather than a session: the webhook arrives
+			// from their servers with no cookie attached.
+			"instructorId": view.InstructorID,
+			"startTime":    view.Start,
+			"endTime":      view.End,
+			"minutes":      strconv.Itoa(view.Minutes),
+			"guestName":    details.Name,
+			"guestEmail":   details.Email,
+			"guestPhone":   details.Phone,
+			"address":      details.Address,
+			"clientId":     view.ClientID,
+			"creditUsed":   strconv.FormatFloat(view.CreditToUse, 'f', 2, 64),
+		})
+	if err != nil {
+		slog.Error("could not open a payment", "err", err)
+		apiFail(w, http.StatusBadGateway, "We couldn't start the payment. Please try again.")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]string{
+		"clientSecret":   intent.ClientSecret,
+		"publishableKey": s.stripeKey,
+	})
 }

@@ -59,3 +59,38 @@ export type Terms = {
   noticeWindow: number;
   tiers: { withinHours: number; fee: string }[];
 };
+
+export type Calendar = {
+  Date: string;
+  MonthLabel: string;
+  PrevMonth: string;
+  NextMonth: string;
+  Days: { Date: string; DayOfMonth: number; InMonth: boolean; Available: boolean }[];
+  Times: string[];
+};
+
+export type BookingOptions = {
+  timezone: string;
+  instructors: { ID: string; Name: string; HourlyRate: number }[];
+  services: { name: string; minutes: number; price: number }[];
+};
+
+export type Quote = {
+  instructorId: string;
+  instructorName: string;
+  minutes: number;
+  start: string;
+  end: string;
+  price: number;
+  needsAddress: boolean;
+  signedIn: boolean;
+  credit: number;
+  creditToUse: number;
+  dueNow: number;
+  savedDetails: boolean;
+  name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  publishableKey?: string;
+};
