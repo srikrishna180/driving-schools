@@ -686,3 +686,73 @@ func TestEverySitemapURLActuallyResolves(t *testing.T) {
 		}
 	}
 }
+
+func TestOneHostnameForSearch(t *testing.T) {
+	// Three hostnames serving one site is three copies competing with
+	// each other, and Google picks the winner rather than you.
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	r := httptest.NewRequest("GET", "http://driveacademy.au/lessons", nil)
+	r.Host = "driveacademy.au"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusMovedPermanently {
+		t.Fatalf("got %d, want 301", w.Code)
+	}
+	if got := w.Header().Get("Location"); got != "https://www.driveacademy.au/lessons" {
+		t.Errorf("redirected to %q", got)
+	}
+}
+
+func TestTheStripeWebhookIsNeverRedirected(t *testing.T) {
+	// The webhook is registered against one host. A POST answered with a
+	// 301 is a payment that may never be fulfilled.
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	r := httptest.NewRequest("POST", "http://app.driveacademy.au/api/stripe/webhook",
+		strings.NewReader("{}"))
+	r.Host = "app.driveacademy.au"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code == http.StatusMovedPermanently {
+		t.Fatal("the Stripe webhook was redirected")
+	}
+}
+
+func TestApplePayVerificationIsNeverRedirected(t *testing.T) {
+	// Apple fetches this by exact host; a redirect fails verification.
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	r := httptest.NewRequest("GET",
+		"http://app.driveacademy.au/.well-known/apple-developer-merchantid-domain-association", nil)
+	r.Host = "app.driveacademy.au"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("got %d, want the file served without a redirect", w.Code)
+	}
+}
+
+func TestAFormPostIsNeverRedirectedAcrossHosts(t *testing.T) {
+	// Bouncing a POST loses the body, and the browser would re-send it to
+	// a URL the person never chose.
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	r := httptest.NewRequest("POST", "http://driveacademy.au/contact",
+		strings.NewReader("name=Sam&email=sam@example.com&message=hi"))
+	r.Host = "driveacademy.au"
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code == http.StatusMovedPermanently {
+		t.Fatal("a form post was redirected across hosts")
+	}
+}

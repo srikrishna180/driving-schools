@@ -251,7 +251,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// CDN re-fetched the stylesheet on each navigation.
 	mux.Handle("GET /static/", cacheStatic(http.StripPrefix("/static/", http.FileServer(staticDir))))
 
-	return logRequests(mux)
+	// Outermost after logging: a redirect should be logged, and nothing
+	// downstream should see a request for a host this site does not own.
+	return logRequests(s.canonicalHost(mux))
 }
 
 // handleHealth answers the platform's check. It touches the database on
