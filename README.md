@@ -1,4 +1,16 @@
-# Drive Academy — Go edition
+# Drive Academy
+
+One Go binary: the public website, the booking flow and the signed-in
+product, server-rendered with htmx, on one domain.
+
+**This is the source of truth.** Earlier attempts — a separate React
+Router marketing site, a separate TypeScript booking app, and a React
+Router 8 front end against a JSON API — are all superseded. The React
+front end is in git history (removed in the commit that added this
+paragraph) if it is ever wanted back; nothing else needs keeping.
+
+The JSON API under /api/v1 stays. It costs nothing, it is tested, and it
+is what a phone app or another front end would use.
 
 A port of the React Router booking app to Go and htmx 4. Both stacks read
 the **same SQLite file and schema**, so they can run side by side and be
