@@ -603,3 +603,86 @@ func TestARemovedInstructorStillGetsTheExplanation(t *testing.T) {
 		t.Errorf("a removed instructor was sent to %q with no explanation", loc)
 	}
 }
+
+func TestThePagesAdsPointAtAreIndexable(t *testing.T) {
+	// /packages was noindex because the whole public shell carried the
+	// tag. That is the page a Google Ads campaign lands on.
+	s, h := testServer(t)
+
+	for _, path := range []string{"/", "/lessons", "/packages", "/testimonials", "/terms"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if strings.Contains(w.Body.String(), `name="robots" content="noindex"`) {
+			t.Errorf("%s is noindex", path)
+		}
+		if !strings.Contains(w.Body.String(), `rel="canonical"`) {
+			t.Errorf("%s has no canonical", path)
+		}
+	}
+	_ = s
+}
+
+func TestTransactionalPagesStayOutOfSearch(t *testing.T) {
+	// A checkout and a conversion page have no business in results for
+	// the business's own name.
+	_, h := testServer(t)
+
+	for _, path := range []string{"/book", "/thank-you"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if !strings.Contains(w.Body.String(), `content="noindex"`) {
+			t.Errorf("%s is indexable", path)
+		}
+	}
+}
+
+func TestRobotsAndSitemapExist(t *testing.T) {
+	s, h := testServer(t)
+
+	robots := httptest.NewRecorder()
+	h.ServeHTTP(robots, httptest.NewRequest("GET", "/robots.txt", nil))
+	if robots.Code != http.StatusOK {
+		t.Fatalf("robots.txt returned %d", robots.Code)
+	}
+	for _, want := range []string{"User-agent: *", "Sitemap:", "Disallow: /api/", "Disallow: /calendar/"} {
+		if !strings.Contains(robots.Body.String(), want) {
+			t.Errorf("robots.txt omits %q", want)
+		}
+	}
+
+	sitemap := httptest.NewRecorder()
+	h.ServeHTTP(sitemap, httptest.NewRequest("GET", "/sitemap.xml", nil))
+	if sitemap.Code != http.StatusOK {
+		t.Fatalf("sitemap.xml returned %d", sitemap.Code)
+	}
+
+	// Every package the checkout sells is listed, because the sitemap is
+	// generated from that list rather than typed out beside it.
+	for _, p := range s.cfg.Packages {
+		if !strings.Contains(sitemap.Body.String(), "/packages/"+p.Slug) {
+			t.Errorf("sitemap omits /packages/%s", p.Slug)
+		}
+	}
+	// And nothing private is advertised.
+	for _, hidden := range []string{"/dashboard", "/my-bookings", "/settings", "/thank-you"} {
+		if strings.Contains(sitemap.Body.String(), hidden) {
+			t.Errorf("sitemap lists %s", hidden)
+		}
+	}
+}
+
+func TestEverySitemapURLActuallyResolves(t *testing.T) {
+	// A sitemap pointing at a 404 is worse than no sitemap: it spends
+	// crawl budget proving the site is broken.
+	s, h := testServer(t)
+
+	for _, path := range s.indexablePaths() {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		// A package page redirects a stranger to sign in, which is fine;
+		// a 404 is not.
+		if w.Code == http.StatusNotFound {
+			t.Errorf("sitemap lists %s, which 404s", path)
+		}
+	}
+}

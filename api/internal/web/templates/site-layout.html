@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Title}}</title>
   <meta name="description" content="{{.Description}}">
-  <link rel="canonical" href="{{.AppURL}}{{.Path}}">
+  {{if .NoIndex}}<meta name="robots" content="noindex">
+  {{else}}<link rel="canonical" href="{{.AppURL}}{{.Path}}">{{end}}
 
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{.Title}}">

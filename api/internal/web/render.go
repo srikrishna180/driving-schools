@@ -162,6 +162,10 @@ type publicData struct {
 	Fragment string
 	Data     any
 	Site     sitePage
+	// NoIndex marks a page that should stay out of search. Transactional
+	// and personal pages only: it was applied to the whole shell, which
+	// also hid /packages — the page the ads point at.
+	NoIndex bool
 }
 
 func renderNamed(w http.ResponseWriter, r *http.Request, name string, data any, status int) {
@@ -181,6 +185,24 @@ func renderNamed(w http.ResponseWriter, r *http.Request, name string, data any, 
 // renderPublic writes a customer-facing app page inside the website chrome.
 // htmx swaps still get the bare fragment, so the partial path is unchanged.
 func renderPublic(w http.ResponseWriter, r *http.Request, name string, data any, site sitePage) {
+	renderPublicIndexed(w, r, name, data, site, noIndexFor(name))
+}
+
+// noIndexFor says which public fragments stay out of search.
+//
+// The booking flow is transactional and the guest pages are personal; a
+// package page is a shopfront and belongs in the index.
+func noIndexFor(fragment string) bool {
+	switch fragment {
+	case "book", "confirm", "guest-booking", "booking-success", "reschedule":
+		return true
+	}
+	return false
+}
+
+func renderPublicIndexed(w http.ResponseWriter, r *http.Request, name string, data any,
+	site sitePage, noIndex bool) {
+
 	if hx.IsPartial(r) {
 		renderNamed(w, r, name, data, http.StatusOK)
 		return
@@ -188,7 +210,7 @@ func renderPublic(w http.ResponseWriter, r *http.Request, name string, data any,
 	// These pages are personal (a customer's credit, a guest's booking) or
 	// change as slots are taken, so they are never shared-cached.
 	w.Header().Set("Cache-Control", "private, no-store")
-	renderNamed(w, r, "public-page", publicData{Fragment: name, Data: data, Site: site}, http.StatusOK)
+	renderNamed(w, r, "public-page", publicData{Fragment: name, Data: data, Site: site, NoIndex: noIndex}, http.StatusOK)
 }
 
 // fail renders an error message that is safe to swap into whatever asked.

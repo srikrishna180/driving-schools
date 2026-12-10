@@ -72,7 +72,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Data.Title}}</title>
-  <meta name="robots" content="noindex">
+  {{/* Only the transactional and personal pages. Blanket-noindexing this
+       shell also hid /packages, which is the page ads point at. */}}
+  {{if .NoIndex}}<meta name="robots" content="noindex">
+  {{else}}<link rel="canonical" href="{{.Site.AppURL}}{{.Site.Path}}">{{end}}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">

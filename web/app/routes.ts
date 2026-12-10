@@ -39,5 +39,8 @@ export default [
 
   // Same-origin passthrough for calls the browser makes itself. Loaders
   // reach the API directly and do not come through here.
+  route("robots.txt", "routes/robots[.]txt.tsx"),
+  route("sitemap.xml", "routes/sitemap[.]xml.tsx"),
+
   route("api/*", "routes/api.$.tsx"),
 ] satisfies RouteConfig;

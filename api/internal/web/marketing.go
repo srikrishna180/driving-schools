@@ -68,6 +68,9 @@ type sitePage struct {
 	// Lessons.
 	Prices []lessonPrice
 
+	// NoIndex keeps conversion and error pages out of search.
+	NoIndex bool
+
 	// Terms. Rendered from the same slice the fee calculation reads, so
 	// the published scale and the charged amount are one value.
 	Cancellation []domain.FeeTier
@@ -427,6 +430,9 @@ func (s *Server) handleSitePrivacy(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSiteThankYou(w http.ResponseWriter, r *http.Request) {
 	p := s.site(r, "thank-you", "Thank you | "+s.content.Name, "Your booking is confirmed.")
 	p.Data = strings.TrimSpace(r.URL.Query().Get("ref"))
+	// A conversion page: it exists for one person, once, and indexing it
+	// puts "thank you" in the results for the business's own name.
+	p.NoIndex = true
 	s.renderSite(w, r, p)
 }
 
@@ -435,6 +441,7 @@ func (s *Server) handleSiteThankYou(w http.ResponseWriter, r *http.Request) {
 // way to book.
 func (s *Server) handleSiteNotFound(w http.ResponseWriter, r *http.Request) {
 	p := s.site(r, "not-found", "Page not found | "+s.content.Name, "")
+	p.NoIndex = true
 	w.Header().Set("Cache-Control", "no-store")
 	renderNamed(w, r, "site-page", p, http.StatusNotFound)
 }

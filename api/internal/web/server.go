@@ -136,6 +136,11 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// this binary answers for the domain now, so it has to serve it.
 	mux.HandleFunc("GET /.well-known/apple-developer-merchantid-domain-association", s.handleAppleMerchant)
 
+	// Generated from the routes and the package list, so neither can
+	// drift from what is actually served.
+	mux.HandleFunc("GET /robots.txt", s.handleRobots)
+	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
+
 	// The React site's URLs, kept alive. These are indexed and printed on
 	// things; letting them 404 would throw away the site's search ranking
 	// on the day it moved. 301, because the move is permanent.

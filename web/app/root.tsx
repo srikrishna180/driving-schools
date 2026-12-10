@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRouteLoaderData,
 } from "react-router";
 
 import type { Route } from "./+types/root";
@@ -19,16 +20,35 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap",
+    // The same families the booking app names in its tokens, so a
+    // customer crossing between them does not see the type change.
+    href: "https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap",
   },
 ];
 
+/**
+ * Whether this response is being served from a preview host.
+ *
+ * robots.txt asks a crawler not to fetch a page; it does not stop one
+ * already linked from being indexed. A preview domain serving the whole
+ * site would become a second copy of the business competing with the
+ * real domain for its own name, so the pages themselves say noindex.
+ */
+export function loader({ request }: Route.LoaderArgs) {
+  const host = new URL(request.url).host;
+  return { preview: host.endsWith(".vercel.app") || host.startsWith("localhost") };
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  // Available on every render of the shell, including an error boundary,
+  // where a loader's data would not be.
+  const data = useRouteLoaderData<typeof loader>("root");
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {data?.preview && <meta name="robots" content="noindex, nofollow" />}
         <Meta />
         <Links />
       </head>
