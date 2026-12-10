@@ -162,6 +162,11 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// servers with no cookie attached.
 	mux.HandleFunc("POST /api/stripe/webhook", s.handleStripeWebhook)
 	mux.HandleFunc("GET /health", s.handleHealth)
+
+	// The JSON API the React front end is written against. Served by this
+	// same binary and the same session cookie, so there is one place a
+	// price or a slug is decided.
+	s.apiRoutes(mux)
 	mux.HandleFunc("GET /packages", s.handlePackages)
 	mux.HandleFunc("GET /packages/{slug}", s.handleBuyPackage)
 	mux.HandleFunc("GET /accept-invite", s.handleAcceptForm)
