@@ -10,6 +10,12 @@ import { type RouteConfig, index, route } from "@react-router/dev/routes";
 export default [
   index("routes/home.tsx"),
 
+  route("lessons", "routes/lessons.tsx"),
+  route("packages", "routes/packages._index.tsx"),
+  route("testimonials", "routes/testimonials.tsx"),
+  route("service-areas", "routes/service-areas.tsx"),
+  route("videos", "routes/videos.tsx"),
+
   // Same-origin passthrough for calls the browser makes itself. Loaders
   // reach the API directly and do not come through here.
   route("api/*", "routes/api.$.tsx"),

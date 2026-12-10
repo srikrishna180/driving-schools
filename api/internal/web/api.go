@@ -177,6 +177,26 @@ func (s *Server) handleAPITerms(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleAPILessonPrices is the published price list.
+//
+// Derived from the live instructor rates, which differ — so a price the
+// cheapest instructor charges is marked "from" rather than stated flat.
+// The React site printing one number would be the published-price bug in
+// a new place.
+func (s *Server) handleAPILessonPrices(w http.ResponseWriter, r *http.Request) {
+	type price struct {
+		Name  string  `json:"name"`
+		Price float64 `json:"price"`
+		From  bool    `json:"from"`
+	}
+	rows := s.lessonPrices()
+	out := make([]price, 0, len(rows))
+	for _, p := range rows {
+		out = append(out, price{p.Name, p.Price, p.From})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // --- booking --------------------------------------------------------------
 
 type bookingOptionsResponse struct {
@@ -312,6 +332,7 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	get("/videos", s.handleAPIVideos)
 	get("/packages", s.handleAPIPackages)
 	get("/terms", s.handleAPITerms)
+	get("/lesson-prices", s.handleAPILessonPrices)
 	get("/booking-options", s.handleAPIBookingOptions)
 	get("/availability", s.handleAPIAvailability)
 	get("/viewer", s.handleAPIViewer)

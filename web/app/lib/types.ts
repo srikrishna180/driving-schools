@@ -30,3 +30,32 @@ export type Viewer = {
   role?: "owner" | "instructor" | "customer";
   credit?: number;
 };
+
+export type Package = {
+  slug: string;
+  name: string;
+  price: number;
+  creditValue: number;
+  saving: number;
+  blurb: string;
+  includes: string[];
+  note?: string;
+};
+
+export type Testimonial = { Name: string; Rating: number; Text: string };
+
+export type Video = {
+  ID: string;
+  Title: string;
+  Description: string;
+  Category: string;
+  thumb: string;
+  watch: string;
+};
+
+export type LessonPrice = { name: string; price: number; from: boolean };
+
+export type Terms = {
+  noticeWindow: number;
+  tiers: { withinHours: number; fee: string }[];
+};
