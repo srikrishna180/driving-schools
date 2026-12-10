@@ -29,6 +29,14 @@ export default [
   route("my-bookings", "routes/my-bookings.tsx"),
   route("my-credit", "routes/my-credit.tsx"),
 
+  route("dashboard", "routes/dashboard.tsx"),
+  route("bookings", "routes/bookings._index.tsx"),
+  route("clients", "routes/clients._index.tsx"),
+  route("activity", "routes/activity.tsx"),
+  route("availability", "routes/availability.tsx"),
+  route("settings", "routes/settings.tsx"),
+  route("team", "routes/team.tsx"),
+
   // Same-origin passthrough for calls the browser makes itself. Loaders
   // reach the API directly and do not come through here.
   route("api/*", "routes/api.$.tsx"),

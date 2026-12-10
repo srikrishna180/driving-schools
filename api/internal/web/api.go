@@ -456,6 +456,10 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/login", s.handleAPILogin)
 	mux.HandleFunc("POST /api/v1/logout", s.handleAPILogout)
 
+	s.staffAPIRoutes(mux)
+	mux.HandleFunc("POST /api/v1/staff/bookings/{id}/action",
+		s.requireStaff(s.handleAPIStaffAction))
+
 	get("/my-bookings", s.handleAPIMyBookings)
 	get("/my-credit", s.handleAPICredit)
 	mux.HandleFunc("POST /api/v1/my-bookings/{id}/cancel", s.handleAPICancelMine)
@@ -841,4 +845,187 @@ func (s *Server) customer(r *http.Request) (Customer, bool) {
 	                     FROM clients WHERE user_id = ?`, user.ID).
 		Scan(&c.ClientID, &c.TenantID, &c.Phone, &c.Address)
 	return c, err == nil
+}
+
+// --- staff ----------------------------------------------------------------
+//
+// These reuse the same view builders the HTML handlers call, so the two
+// front ends cannot answer differently about the same screen while both
+// exist. The structs marshal with their Go field names; the client's types
+// match that rather than the other way round, because renaming forty
+// fields to look like JSON would be churn with a drift risk attached.
+
+func (s *Server) handleAPIStaffDashboard(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	_, _, tz, _ := s.tenant()
+	today := domain.TodayIn(tz, s.now())
+
+	rows, err := s.listBookings(st, "", today, today)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load today's schedule.")
+		return
+	}
+	if rows == nil {
+		rows = []bookingRow{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"staff":      map[string]any{"name": st.Name, "role": st.Role, "isOwner": st.IsOwner()},
+		"todayLabel": domain.FormatDateLong(today),
+		"stats":      s.dashboardStats(st, today),
+		"today":      rows,
+	})
+}
+
+func (s *Server) handleAPIStaffBookings(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	rows, err := s.listBookings(st, q, "", "")
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load the bookings.")
+		return
+	}
+	if rows == nil {
+		rows = []bookingRow{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"staff": map[string]any{"name": st.Name, "role": st.Role, "isOwner": st.IsOwner()},
+		"query": q,
+		"rows":  rows,
+	})
+}
+
+func (s *Server) handleAPIStaffClients(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	rows, err := s.listClients(st.TenantID, q)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load the client list.")
+		return
+	}
+	if rows == nil {
+		rows = []clientRow{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"query": q, "rows": rows})
+}
+
+func (s *Server) handleAPIStaffClientDetail(w http.ResponseWriter, r *http.Request) {
+	view, status, err := s.buildClientDetail(r, r.PathValue("id"), "", "")
+	if err != nil {
+		apiFail(w, status, "That learner doesn't exist.")
+		return
+	}
+	if view.Upcoming == nil {
+		view.Upcoming = []clientLesson{}
+	}
+	if view.Past == nil {
+		view.Past = []clientLesson{}
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) handleAPIStaffActivity(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	rows, err := booking.RecentActivity(s.db, st.TenantID, 200)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load the activity log.")
+		return
+	}
+	if rows == nil {
+		rows = []booking.Activity{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rows": rows})
+}
+
+func (s *Server) handleAPIStaffSettings(w http.ResponseWriter, r *http.Request) {
+	view, err := s.buildSettings(r, "", "")
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load settings.")
+		return
+	}
+	if view.Team == nil {
+		view.Team = []staffSetting{}
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) handleAPIStaffAvailability(w http.ResponseWriter, r *http.Request) {
+	view, err := s.buildAvailabilityView(staffFrom(r), availabilityView{})
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load your hours.")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (s *Server) handleAPIStaffTeam(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	view, err := s.buildTeamView(st, inviteView{})
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load the team.")
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+// handleAPIStaffAction completes, no-shows or cancels a booking.
+//
+// Permission is checked in the service on every write, not by hiding a
+// button: an instructor could otherwise post a colleague's booking id and
+// cancel it, or mark it a no-show and charge the customer a fee.
+func (s *Server) handleAPIStaffAction(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	var in struct {
+		Intent string `json:"intent"`
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in)
+
+	bookingID := r.PathValue("id")
+	_, _, tz, _ := s.tenant()
+
+	err := s.guard(st, bookingID, func() error {
+		switch in.Intent {
+		case "complete":
+			_, e := s.db.Exec(`UPDATE bookings SET status = 'completed'
+			                   WHERE id = ? AND tenant_id = ?`, bookingID, st.TenantID)
+			return e
+		case "no_show":
+			_, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			return e
+		case "cancel_school":
+			_, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz,
+				s.cfg.CancellationTiers)
+			return e
+		default:
+			return errors.New("unknown action")
+		}
+	})
+	if err != nil {
+		apiFail(w, http.StatusConflict, err.Error())
+		return
+	}
+
+	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+		"booking."+in.Intent, in.Intent+" by "+st.Name, "booking", bookingID, s.now())
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// staffAPIRoutes mounts the staff endpoints behind the same guards the
+// HTML uses. requireOwner answers 404 rather than 403: an instructor has
+// no business knowing the page exists.
+func (s *Server) staffAPIRoutes(mux *http.ServeMux) {
+	staff := func(path string, h http.HandlerFunc) {
+		mux.HandleFunc("GET /api/v1/staff"+path, s.requireStaff(h))
+	}
+	owner := func(path string, h http.HandlerFunc) {
+		mux.HandleFunc("GET /api/v1/staff"+path, s.requireOwner(h))
+	}
+
+	staff("/dashboard", s.handleAPIStaffDashboard)
+	staff("/bookings", s.handleAPIStaffBookings)
+	staff("/availability", s.handleAPIStaffAvailability)
+	owner("/clients", s.handleAPIStaffClients)
+	owner("/clients/{id}", s.handleAPIStaffClientDetail)
+	owner("/activity", s.handleAPIStaffActivity)
+	owner("/settings", s.handleAPIStaffSettings)
+	owner("/team", s.handleAPIStaffTeam)
 }
