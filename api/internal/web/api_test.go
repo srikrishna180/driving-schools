@@ -203,3 +203,57 @@ func contains(h, n string) bool {
 	}
 	return false
 }
+
+func TestNoListEndpointAnswersNull(t *testing.T) {
+	// A nil Go slice marshals to JSON null. An API that answers null for
+	// "no rows" makes every client defend against it, and the first one
+	// that forgot crashed on .length in the browser.
+	s, h := testServer(t)
+	cookie := signIn(t, s, "user2@user2.com")
+
+	paths := []string{
+		"/api/v1/testimonials", "/api/v1/videos", "/api/v1/packages",
+		"/api/v1/lesson-prices", "/api/v1/my-bookings", "/api/v1/my-credit",
+	}
+	for _, path := range paths {
+		r := httptest.NewRequest("GET", path, nil)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Errorf("%s returned %d", path, w.Code)
+			continue
+		}
+
+		var any any
+		if err := json.Unmarshal(w.Body.Bytes(), &any); err != nil {
+			t.Errorf("%s: %v", path, err)
+			continue
+		}
+		if hasNullList(any) {
+			t.Errorf("%s answers null where a list belongs: %s", path, w.Body.String())
+		}
+	}
+}
+
+// hasNullList reports whether any value in the document is JSON null,
+// which for these endpoints only ever means an uninitialised slice.
+func hasNullList(v any) bool {
+	switch t := v.(type) {
+	case nil:
+		return true
+	case map[string]any:
+		for _, inner := range t {
+			if hasNullList(inner) {
+				return true
+			}
+		}
+	case []any:
+		for _, inner := range t {
+			if hasNullList(inner) {
+				return true
+			}
+		}
+	}
+	return false
+}

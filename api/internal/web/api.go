@@ -1,12 +1,16 @@
 package web
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/srikrishna180/driving-schools/internal/auth"
+	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/config"
 	"github.com/srikrishna180/driving-schools/internal/domain"
 	"github.com/srikrishna180/driving-schools/internal/email"
@@ -448,6 +452,13 @@ func (s *Server) apiRoutes(mux *http.ServeMux) {
 	get("/quote", s.handleAPIQuote)
 	get("/booking-status", s.handleAPIBookingStatus)
 	mux.HandleFunc("POST /api/v1/checkout", s.handleAPICheckout)
+
+	mux.HandleFunc("POST /api/v1/login", s.handleAPILogin)
+	mux.HandleFunc("POST /api/v1/logout", s.handleAPILogout)
+
+	get("/my-bookings", s.handleAPIMyBookings)
+	get("/my-credit", s.handleAPICredit)
+	mux.HandleFunc("POST /api/v1/my-bookings/{id}/cancel", s.handleAPICancelMine)
 }
 
 // --- checkout -------------------------------------------------------------
@@ -582,4 +593,252 @@ func (s *Server) handleAPICheckout(w http.ResponseWriter, r *http.Request) {
 		"clientSecret":   intent.ClientSecret,
 		"publishableKey": s.stripeKey,
 	})
+}
+
+// --- sign in --------------------------------------------------------------
+
+// handleAPILogin authenticates and sets the session cookie.
+//
+// The cookie is set on this response and the front end forwards it to the
+// browser, so it lands on the origin the visitor is actually on. Every
+// property of the HTML sign-in holds here: one message whether the address
+// is unknown or the password wrong, a hash computed even for an unknown
+// address so the timing does not reveal which, and the per-address limit.
+func (s *Server) handleAPILogin(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in)
+
+	email := strings.ToLower(strings.TrimSpace(in.Email))
+	if email == "" || in.Password == "" {
+		apiFail(w, http.StatusBadRequest, "Enter your email address and password.")
+		return
+	}
+
+	if !s.loginLimiter.allow(email, s.now()) {
+		apiFail(w, http.StatusTooManyRequests,
+			"Too many attempts. Please wait a minute and try again.")
+		return
+	}
+
+	// Deliberately identical whether the address is unknown or the
+	// password is wrong: saying which turns this into a way to discover
+	// who has an account.
+	const wrong = "That email or password isn't right."
+
+	var userID, stored string
+	err := s.db.QueryRow(`
+		SELECT u.id, a.password
+		FROM user u JOIN account a ON a.user_id = u.id
+		WHERE lower(u.email) = ? AND a.provider_id = 'credential'
+		  AND a.password IS NOT NULL`, email,
+	).Scan(&userID, &stored)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		// Hashed anyway, against a throwaway. Returning early for an
+		// unknown address is measurably faster, and that difference is an
+		// account-existence oracle on its own.
+		auth.VerifyPassword("0000000000000000000000000000000f:"+strings.Repeat("0", 128), in.Password)
+		apiFail(w, http.StatusUnauthorized, wrong)
+		return
+	}
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't sign you in just now.")
+		return
+	}
+	if !auth.VerifyPassword(stored, in.Password) {
+		apiFail(w, http.StatusUnauthorized, wrong)
+		return
+	}
+
+	if err := s.sessions.Create(w, userID); err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't start your session.")
+		return
+	}
+	s.loginLimiter.reset(email)
+
+	// Where to land is the client's decision; this reports who they are.
+	var role string
+	if e := s.db.QueryRow(`SELECT role FROM instructors
+	                       WHERE user_id = ? AND deactivated_at IS NULL`, userID).Scan(&role); e != nil {
+		role = "customer"
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"role": role})
+}
+
+func (s *Server) handleAPILogout(w http.ResponseWriter, r *http.Request) {
+	s.sessions.Destroy(w, r)
+	writeJSON(w, http.StatusOK, map[string]bool{"signedOut": true})
+}
+
+// --- a customer's own account --------------------------------------------
+
+type myBookingsResponse struct {
+	Credit   float64        `json:"credit"`
+	Policy   string         `json:"policy"`
+	Upcoming []myBookingRow `json:"upcoming"`
+	Past     []myBookingRow `json:"past"`
+}
+
+type myBookingRow struct {
+	ID        string  `json:"id"`
+	StartTime string  `json:"startTime"`
+	Price     float64 `json:"price"`
+	Status    string  `json:"status"`
+	Address   string  `json:"address,omitempty"`
+	CanCancel bool    `json:"canCancel"`
+}
+
+// handleAPIMyBookings is a customer's own lessons.
+//
+// Scoped to their client row. Someone else's booking is not "forbidden"
+// here, it simply is not in the result — which is the same reason the
+// detail endpoints answer 404 rather than 403.
+func (s *Server) handleAPIMyBookings(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.customer(r)
+	if !ok {
+		apiFail(w, http.StatusUnauthorized, "Sign in to see your lessons.")
+		return
+	}
+	_, _, tz, _ := s.tenant()
+
+	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.cfg.CancellationTiers)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load your lessons.")
+		return
+	}
+
+	// Initialised, not left nil. A nil slice marshals to JSON null, and
+	// an API that answers null for "no rows" makes every client defend
+	// against it — the first one that forgot crashed on .length.
+	out := myBookingsResponse{
+		Policy:   domain.DescribePolicy(policy),
+		Upcoming: []myBookingRow{},
+		Past:     []myBookingRow{},
+	}
+	s.db.QueryRow(`SELECT COALESCE(sum(amount), 0) FROM account_credits
+	               WHERE client_id = ?`, c.ClientID).Scan(&out.Credit)
+
+	rows, err := s.db.Query(`
+		SELECT b.id, b.start_time, b.price, b.status, COALESCE(b.service_address, '')
+		FROM bookings b WHERE b.client_id = ?
+		ORDER BY b.start_time DESC`, c.ClientID)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load your lessons.")
+		return
+	}
+	defer rows.Close()
+
+	now := s.now()
+	for rows.Next() {
+		var b myBookingRow
+		if err := rows.Scan(&b.ID, &b.StartTime, &b.Price, &b.Status, &b.Address); err != nil {
+			continue
+		}
+		future := !domain.IsPast(b.StartTime, tz, now)
+		if b.Status == "confirmed" && future {
+			b.CanCancel = true
+			out.Upcoming = append(out.Upcoming, b)
+		} else {
+			out.Past = append(out.Past, b)
+		}
+	}
+	// Upcoming reads best soonest-first; history newest-first.
+	for i, j := 0, len(out.Upcoming)-1; i < j; i, j = i+1, j-1 {
+		out.Upcoming[i], out.Upcoming[j] = out.Upcoming[j], out.Upcoming[i]
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+type creditEntryResponse struct {
+	Amount    float64 `json:"amount"`
+	Note      string  `json:"note"`
+	NonCash   bool    `json:"nonCash"`
+	CreatedAt string  `json:"createdAt"`
+	Running   float64 `json:"running"`
+}
+
+// handleAPICredit is the ledger behind the balance.
+//
+// Credits are a ledger, not a balance column: debits are negative, so the
+// balance is a plain SUM and this list is what explains it.
+func (s *Server) handleAPICredit(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.customer(r)
+	if !ok {
+		apiFail(w, http.StatusUnauthorized, "Sign in to see your credit.")
+		return
+	}
+
+	rows, err := s.db.Query(`
+		SELECT amount, COALESCE(note, ''), COALESCE(non_cash, 0), COALESCE(created_at, '')
+		FROM account_credits WHERE client_id = ?
+		ORDER BY created_at ASC, rowid ASC`, c.ClientID)
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't load your credit.")
+		return
+	}
+	defer rows.Close()
+
+	entries := []creditEntryResponse{}
+	running := 0.0
+	for rows.Next() {
+		var e creditEntryResponse
+		if err := rows.Scan(&e.Amount, &e.Note, &e.NonCash, &e.CreatedAt); err != nil {
+			continue
+		}
+		// Accumulated oldest-first so each line shows the balance as it
+		// stood then, which is what makes the list explain the total.
+		running = round2(running + e.Amount)
+		e.Running = running
+		entries = append(entries, e)
+	}
+	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
+		entries[i], entries[j] = entries[j], entries[i]
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"balance": running, "entries": entries})
+}
+
+// handleAPICancelMine cancels a customer's own booking.
+func (s *Server) handleAPICancelMine(w http.ResponseWriter, r *http.Request) {
+	c, ok := s.customer(r)
+	if !ok {
+		apiFail(w, http.StatusUnauthorized, "Sign in first.")
+		return
+	}
+	_, _, tz, _ := s.tenant()
+
+	// Scoped to their own client row before anything is cancelled.
+	var owned int
+	s.db.QueryRow(`SELECT count(*) FROM bookings WHERE id = ? AND client_id = ?`,
+		r.PathValue("id"), c.ClientID).Scan(&owned)
+	if owned == 0 {
+		apiFail(w, http.StatusNotFound, "That booking doesn't exist.")
+		return
+	}
+
+	out, err := booking.CancelAsClient(s.db, r.PathValue("id"), s.now(), tz, s.cfg.CancellationTiers)
+	if err != nil {
+		apiFail(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]float64{
+		"credited": out.Credited, "fee": out.FeeAmount, "balance": out.NewBalance,
+	})
+}
+
+// customer resolves the signed-in learner, if the caller is one.
+func (s *Server) customer(r *http.Request) (Customer, bool) {
+	user, err := s.sessions.FromRequest(r)
+	if err != nil {
+		return Customer{}, false
+	}
+	var c Customer
+	c.User = user
+	err = s.db.QueryRow(`SELECT id, tenant_id, COALESCE(phone,''), COALESCE(address,'')
+	                     FROM clients WHERE user_id = ?`, user.ID).
+		Scan(&c.ClientID, &c.TenantID, &c.Phone, &c.Address)
+	return c, err == nil
 }

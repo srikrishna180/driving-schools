@@ -94,3 +94,30 @@ export type Quote = {
   address?: string;
   publishableKey?: string;
 };
+
+export type MyBookings = {
+  credit: number;
+  policy: string;
+  upcoming: MyBooking[];
+  past: MyBooking[];
+};
+
+export type MyBooking = {
+  id: string;
+  startTime: string;
+  price: number;
+  status: string;
+  address?: string;
+  canCancel: boolean;
+};
+
+export type CreditLedger = {
+  balance: number;
+  entries: {
+    amount: number;
+    note: string;
+    nonCash: boolean;
+    createdAt: string;
+    running: number;
+  }[];
+};
