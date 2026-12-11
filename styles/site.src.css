@@ -122,7 +122,16 @@ p { text-wrap: pretty; }
  * `.site` no longer re-themes anything: there is one palette. It stays as
  * the brochure's layout hook so the templates need no edit.
  */
-.site { background-color: var(--color-surface); }
+/*
+ * The page edge behind everything, brochure pages included.
+ *
+ * Was surface (pure white) while the app shell sat on ground (warm cream),
+ * and several wrappers hardcoded #f5f7fb, a cool blue-grey. Three
+ * backgrounds, two of them cold, which is what made the signed-in and
+ * signed-out halves look like different products. Sections that want
+ * white still ask for it.
+ */
+.site { background-color: var(--color-ground); }
 
 /*
  * The signed-in app's components.
@@ -496,4 +505,18 @@ p { text-wrap: pretty; }
   /* A button centred in an empty state is not a grid child of .stack, so
      it needs its own alignment back. */
   .btn { justify-self: start; }
+}
+
+@layer components {
+  /* A learner's upcoming lesson. Side by side where there is room, stacked
+     on a phone — the address is a full street line and has nowhere to go
+     at 375px if the price and two buttons sit beside it. */
+  .lesson-row {
+    @apply flex flex-col gap-2.5 px-[18px] py-3.5;
+    @apply sm:flex-row sm:items-center sm:gap-3;
+  }
+  .lesson-when { @apply grid gap-0.5 sm:grow; }
+  .lesson-where { @apply text-[13px] leading-snug text-ink-2; }
+  .lesson-side { @apply flex items-center gap-2; }
+  .lesson-side .muted { @apply mr-auto sm:mr-0; }
 }

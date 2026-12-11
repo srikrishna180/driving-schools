@@ -43,12 +43,16 @@
   {{else}}
   <div class="card rows">
     {{range .Upcoming}}
-    <div class="row">
-      <span class="grow">
+    {{/* Stacks on a phone. As a .row it put a wrapping address shoulder to
+         shoulder with the price and two buttons at 375px, which is where
+         almost everyone reads this. */}}
+    <div class="lesson-row">
+      <span class="lesson-when">
         <strong>{{formatDateTime .StartTime}}</strong>
-        {{if .Address}}<br><span class="muted">{{.Address}}</span>{{end}}
+        {{if .Address}}<span class="lesson-where">{{.Address}}</span>{{end}}
       </span>
-      <span class="muted">{{money .Price}}</span>
+      <span class="lesson-side">
+      <span class="muted tabular">{{money .Price}}</span>
       {{if .CanCancel}}
       {{/* Moving is offered before cancelling, and worded as the cheaper
            option, because for most people it is what they actually want —
@@ -59,6 +63,7 @@
                 hx-confirm="Cancel this lesson? {{$.Policy}}">Cancel</button>
       </form>
       {{end}}
+      </span>
     </div>
     {{end}}
   </div>
