@@ -54,7 +54,10 @@
     <div class="note note-bad" role="alert">{{.Error}}</div>
     <a href="/login">Go to log in</a>
   {{else}}
-    <div class="card stack">
+    {{/* No card here: the signed-out layout is already one, and nesting
+         a second drew a box inside a box with the last link pressed
+         against its edge. */}}
+    <div class="stack">
       <p>You've been invited to join as an <strong>{{.Invitation.Role}}</strong>.</p>
       <p class="muted">This invitation is for <strong>{{.Invitation.Email}}</strong>.</p>
 
@@ -97,7 +100,7 @@
                    autocomplete="new-password" required>
             <span class="hint">At least 8 characters. A short phrase works well.</span>
           </label>
-          <button class="btn btn-primary" type="submit">Join {{.SchoolName}}</button>
+          <button class="btn" type="submit">Join {{.SchoolName}}</button>
         </form>
         <a class="muted center" href="/login?returnTo=/accept-invite?token={{.Token}}">
           I already have an account</a>
@@ -105,7 +108,7 @@
         {{/* That address has an account already, so there is nothing to
              create — and offering a password here would make an
              invitation a way into an account that exists. */}}
-        <a class="btn btn-primary center" href="/login?returnTo=/accept-invite?token={{.Token}}">
+        <a class="btn center" href="/login?returnTo=/accept-invite?token={{.Token}}">
           Log in to accept</a>
         <p class="muted text-sm center">You already have an account on
           {{.Invitation.Email}}. Sign in and the invitation will be waiting.</p>

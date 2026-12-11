@@ -205,6 +205,21 @@ p { text-wrap: pretty; }
   .field {
     @apply grid gap-1.5;
   }
+  /* The small print under an input — what the password rule is, what a
+     name is used for. Both of these were already in the markup and
+     neither had ever been defined, so the explanatory text rendered at
+     full body size and competed with the label it was explaining. */
+  .hint {
+    @apply text-[12px] leading-snug text-ink-3;
+  }
+  /* An inline link inside a sentence. Underlined, because a link that
+     only differs by colour is invisible to anybody who cannot see the
+     difference — and was invisible here to everybody, the class never
+     having existed. */
+  .link {
+    @apply font-semibold text-brand underline underline-offset-2;
+  }
+  .link:hover { @apply text-brand-lift; }
 
   .pill {
     @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-ink-2;
