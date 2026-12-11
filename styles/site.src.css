@@ -285,16 +285,21 @@ p { text-wrap: pretty; }
   /* One day of the working week.
      Phone: a stack, with from/to paired on one line.
      sm and up: a single row — day, hours, slot length, break. */
+  /* A day is a lot of controls: two checkboxes, four time inputs and a
+     slot-length select, about 920px laid out in one line. It used to
+     become five max-content columns at 640px — tracks that never shrink
+     — so from 640 all the way up to roughly 1000px wide the row ran off
+     the side of the card and the page scrolled sideways. Worst at 768,
+     where the sidebar arrives in the same step and takes 244px.
+     
+     Wrapping rather than another breakpoint: the row then reflows at
+     whatever width it is given instead of being right at two sizes and
+     broken between them. The day name keeps a fixed basis so the names
+     still line up as a column when it does fit on one line. */
   .day-row {
-    @apply grid gap-x-3 gap-y-2 py-3.5;
-    grid-template-columns: 1fr;
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2 py-3.5;
   }
-  @media (min-width: 640px) {
-    .day-row {
-      @apply items-center;
-      grid-template-columns: minmax(8.5rem, max-content) max-content max-content max-content auto;
-    }
-  }
+  .day-row > .day-name { @apply basis-34 shrink-0 grow-0; }
   .day-name  { @apply flex items-center gap-2 text-[13.5px] font-semibold; }
   .day-times { @apply flex items-center gap-2; }
   .day-break { @apply flex flex-wrap items-center gap-2; }
@@ -306,8 +311,16 @@ p { text-wrap: pretty; }
   }
   .dim        { @apply opacity-35; }
 
-  .cols       { @apply grid gap-4 md:grid-cols-[1.4fr_1fr]; }
-  .cols-3     { @apply grid gap-4 md:grid-cols-3; }
+  /* Splits at lg, not md. At exactly 768 the sidebar arrives in the same
+     step, taking 244px and leaving the content about 460px — so a
+     two-column split there put time inputs side by side in half the room
+     they need and the page scrolled sideways. The bookings table learnt
+     this already; these had not.
+
+     minmax(0,…) as well, so a long cell shrinks instead of forcing the
+     track wider than its share. */
+  .cols       { @apply grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]; }
+  .cols-3     { @apply grid gap-4 lg:grid-cols-3; }
 
   /* The month grid. */
   .month      { @apply mb-3.5 flex items-center gap-2; }
