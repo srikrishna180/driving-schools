@@ -24,6 +24,7 @@ import (
 	"github.com/srikrishna180/driving-schools/internal/config"
 	"github.com/srikrishna180/driving-schools/internal/email"
 	"github.com/srikrishna180/driving-schools/internal/payment"
+	"github.com/srikrishna180/driving-schools/internal/reminder"
 	"github.com/srikrishna180/driving-schools/internal/store"
 	"github.com/srikrishna180/driving-schools/internal/web"
 )
@@ -71,19 +72,55 @@ func main() {
 		slog.Info("google sign-in enabled")
 	}
 
+	mail := email.New(os.Getenv("RESEND_API_KEY"), os.Getenv("EMAIL_FROM"), os.Getenv("EMAIL_REPLY_TO"))
+
 	srv := &http.Server{
 		Addr: addr,
 		Handler: web.New(
 			db, config.DriveAcademy, sessions, google, secret, appURL,
 			payment.New(os.Getenv("STRIPE_SECRET_KEY"), os.Getenv("STRIPE_WEBHOOK_SECRET")),
 			os.Getenv("STRIPE_PUBLISHABLE_KEY"),
-			email.New(os.Getenv("RESEND_API_KEY"), os.Getenv("EMAIL_FROM"), os.Getenv("EMAIL_REPLY_TO")),
+			mail,
 		).Routes(web.Static()),
 		// A client that opens a connection and says nothing must not hold a
 		// slot open indefinitely.
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+
+	// Reminders, the day before a lesson. The terms page has always told
+	// customers we would send these and nothing ever did.
+	//
+	// In-process on a ticker rather than a cron entry: this is one binary
+	// on a small box, and a second thing to install and monitor would be a
+	// worse trade. Sending is idempotent — a booking is claimed before the
+	// mail goes out — so a tick that overlaps the previous one, or a
+	// restart mid-pass, cannot email anybody twice.
+	//
+	// Every fifteen minutes is often enough that the lead time is roughly
+	// honoured and rare enough to be invisible on a 512MB droplet.
+	remindCtx, stopReminders := context.WithCancel(context.Background())
+	defer stopReminders()
+	// The school's own name and zone, from the tenants row rather than
+	// config: that is where the rest of the app reads them, and a reminder
+	// signed with a different name than the confirmation would be odd.
+	var schoolName, timezone string
+	if err := db.QueryRow("SELECT name, timezone FROM tenants LIMIT 1").
+		Scan(&schoolName, &timezone); err != nil {
+		slog.Error("cannot read the school; reminders will not run", "err", err)
+		stopReminders()
+	}
+	if timezone == "" {
+		timezone = config.DriveAcademy.Timezone
+	}
+	go (&reminder.Sender{
+		DB:          db.DB,
+		Mail:        mail,
+		SchoolName:  schoolName,
+		Timezone:    timezone,
+		BookingWord: "lesson",
+		LeadHours:   24,
+	}).Every(remindCtx, 15*time.Minute)
 
 	// Shut down on SIGTERM rather than dying mid-request: the platform sends
 	// one on every deploy, and a booking cut off halfway is a customer who
@@ -95,6 +132,7 @@ func main() {
 		<-sig
 
 		slog.Info("shutting down")
+		stopReminders()
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(ctx); err != nil {

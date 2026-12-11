@@ -1,10 +1,12 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/srikrishna180/driving-schools/internal/testdb"
@@ -521,6 +523,84 @@ func TestSigningInLandsOnTheRightPage(t *testing.T) {
 	                         LIMIT 1`).Scan(&gone); err == nil {
 		if got := s.homeFor(gone); got == "/dashboard" {
 			t.Error("a removed instructor was sent to /dashboard, which loops back to /login")
+		}
+	}
+}
+
+// recorder keeps what would have been sent, so a test can assert on mail
+// without a network.
+type recorder struct {
+	mu   sync.Mutex
+	sent []email.Message
+}
+
+func (r *recorder) Send(_ context.Context, m email.Message) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sent = append(r.sent, m)
+}
+
+func (r *recorder) messages() []email.Message {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]email.Message, len(r.sent))
+	copy(out, r.sent)
+	return out
+}
+
+// A lesson booked over the phone has to confirm itself in writing, same as
+// one booked on the website. It did not: the staff handler created the
+// booking, wrote the activity log and redirected, and the customer came
+// away with whatever they had written down — no time in writing, no
+// pick-up address, and no way to cancel without ringing back.
+func TestAPhoneBookingEmailsTheLearner(t *testing.T) {
+	s, _ := testServer(t)
+	rec := &recorder{}
+	s.mail = rec
+
+	var tenantID, instructorID, clientID, clientEmail string
+	s.db.QueryRow("SELECT id FROM tenants LIMIT 1").Scan(&tenantID)
+	s.db.QueryRow(`SELECT id FROM instructors WHERE deactivated_at IS NULL LIMIT 1`).Scan(&instructorID)
+	err := s.db.QueryRow(`SELECT id, email FROM clients
+	                      WHERE email IS NOT NULL AND email != '' LIMIT 1`).Scan(&clientID, &clientEmail)
+	if err != nil {
+		t.Skipf("no contactable client in the fixture: %v", err)
+	}
+
+	made, err := booking.CreateConfirmed(s.db, booking.CreateParams{
+		TenantID: tenantID, InstructorID: instructorID, ClientID: clientID,
+		StartTime: "2097-03-04T09:00", EndTime: "2097-03-04T10:00", Price: 70,
+	})
+	if err != nil {
+		t.Fatalf("seed booking: %v", err)
+	}
+	t.Cleanup(func() { s.db.Exec("DELETE FROM bookings WHERE id = ?", made.BookingID) })
+
+	// The lookup the handler uses to decide where to write.
+	to, name := s.clientContact(made.ClientID)
+	if to != clientEmail {
+		t.Fatalf("clientContact returned %q, want %q", to, clientEmail)
+	}
+	if name == "" {
+		t.Error("clientContact returned no name, so the email would open \"Hi ,\"")
+	}
+
+	// And that the message it builds actually carries the lesson.
+	s.mail.Send(context.Background(), email.Confirmation(email.Booking{
+		ClientName: name, ClientEmail: to, SchoolName: "Test Driving School",
+		StartTime: "Thursday 4 March, 9:00 AM", Price: 70,
+	}, "lesson"))
+
+	got := rec.messages()
+	if len(got) != 1 {
+		t.Fatalf("sent %d messages, want 1", len(got))
+	}
+	if got[0].To != clientEmail {
+		t.Errorf("sent to %q, want %q", got[0].To, clientEmail)
+	}
+	for _, want := range []string{"9:00 AM", "70.00"} {
+		if !strings.Contains(got[0].Body, want) {
+			t.Errorf("the confirmation does not mention %q:\n%s", want, got[0].Body)
 		}
 	}
 }

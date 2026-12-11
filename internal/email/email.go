@@ -211,3 +211,39 @@ func firstName(full string) string {
 	}
 	return strings.TrimSpace(full)
 }
+
+// Reminder is the note that goes out the day before.
+//
+// Deliberately shorter than the confirmation and deliberately not a second
+// copy of it: the reader already booked this and has had the confirmation.
+// What they need now is when, where, and who — and the chance to tell us
+// if it no longer suits, because an empty slot we know about is worth far
+// more than a no-show.
+// when is "today" or "tomorrow", decided by the caller against the
+// school's timezone. It is not inferred from the lead time: a reminder
+// sent at 3am for a lesson at 11pm is nineteen hours away and still today,
+// and telling somebody their lesson is tomorrow when it is this evening is
+// how they miss it.
+func Reminder(b Booking, bookingWord, instructor, when string) Message {
+	var body strings.Builder
+	fmt.Fprintf(&body, "Hi %s,\n\n", firstName(b.ClientName))
+	fmt.Fprintf(&body, "A reminder that your %s is %s, %s.\n", bookingWord, when, b.StartTime)
+	if instructor != "" {
+		fmt.Fprintf(&body, "\nYou're with %s.\n", instructor)
+	}
+	if b.Address != "" {
+		fmt.Fprintf(&body, "\nWe'll collect you from:\n%s\n", b.Address)
+	}
+	if b.ManageURL != "" {
+		fmt.Fprintf(&body, "\nNeed to change or cancel it?\n%s\n", b.ManageURL)
+	} else {
+		fmt.Fprintf(&body, "\nIf it no longer suits, please let us know as early as you can.\n")
+	}
+	fmt.Fprintf(&body, "\n%s\n", b.SchoolName)
+
+	return Message{
+		To:      b.ClientEmail,
+		Subject: fmt.Sprintf("Reminder: your %s is %s", bookingWord, when),
+		Body:    body.String(),
+	}
+}

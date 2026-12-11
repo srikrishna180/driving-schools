@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/config"
 	"github.com/srikrishna180/driving-schools/internal/domain"
+	"github.com/srikrishna180/driving-schools/internal/email"
 )
 
 // Taking a booking over the phone.
@@ -230,6 +232,28 @@ func (s *Server) handleCreateBooking(w http.ResponseWriter, r *http.Request) {
 		"booking.created", "Booked by "+st.Name+" over the phone",
 		"booking", res.BookingID, s.now())
 
+	// The same confirmation the website sends. A booking taken over the
+	// phone used to send nothing at all, so the customer came away with
+	// whatever they had written down — no time in writing, no pick-up
+	// address, and no way to cancel without ringing back. The lesson is
+	// identical whichever side of the counter booked it, so the email is
+	// too.
+	//
+	// Detached and in a goroutine, like every other send here: the booking
+	// has committed, and a slow mail provider must not hold up the staff
+	// member's screen or fail a lesson that exists.
+	if to, name := s.clientContact(res.ClientID); to != "" {
+		_, schoolName, _, _ := s.tenant()
+		go s.mail.Send(context.WithoutCancel(r.Context()), email.Confirmation(email.Booking{
+			ClientName:  name,
+			ClientEmail: to,
+			SchoolName:  schoolName,
+			StartTime:   domain.FormatDateTimeLong(p.StartTime),
+			Price:       p.Price,
+			Address:     p.ServiceAddress,
+		}, "lesson"))
+	}
+
 	http.Redirect(w, r, "/bookings?taken=1", http.StatusSeeOther)
 }
 
@@ -240,4 +264,21 @@ func (s *Server) hourlyRateOf(tenantID, instructorID string) (float64, error) {
 	                      WHERE id = ? AND tenant_id = ? AND deactivated_at IS NULL`,
 		instructorID, tenantID).Scan(&rate)
 	return rate, err
+}
+
+// clientContact reads where to write to one learner.
+//
+// Returns an empty address when there is none: a client taken over the
+// phone who never gave an email is a row with a name and a number, and
+// that is allowed.
+func (s *Server) clientContact(clientID string) (addr, name string) {
+	var e, n *string
+	s.db.QueryRow(`SELECT email, name FROM clients WHERE id = ?`, clientID).Scan(&e, &n)
+	if e != nil {
+		addr = strings.TrimSpace(*e)
+	}
+	if n != nil {
+		name = *n
+	}
+	return addr, name
 }
