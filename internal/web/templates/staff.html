@@ -1,6 +1,7 @@
 
 {{define "bookings"}}
 <div class="grid gap-5">
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
   <header class="flex flex-wrap items-end justify-between gap-3">
     <h1 class="font-head text-2xl font-bold tracking-tight">Lessons</h1>
     <a class="btn" href="/bookings/new">

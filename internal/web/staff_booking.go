@@ -251,6 +251,7 @@ func (s *Server) handleCreateBooking(w http.ResponseWriter, r *http.Request) {
 			StartTime:   domain.FormatDateTimeLong(p.StartTime),
 			Price:       p.Price,
 			Address:     p.ServiceAddress,
+			PayOnTheDay: true, // the instructor takes the money on the day
 		}, "lesson"))
 	}
 

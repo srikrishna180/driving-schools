@@ -14,7 +14,7 @@
         {{.Summary}}<br>
         <span class="muted">{{.ActorName}} · {{.ActorType}} · {{.Action}}</span>
       </span>
-      <span class="muted">{{.CreatedAt}}</span>
+      <span class="muted">{{formatStamp .CreatedAt}}</span>
     </div>
     {{end}}
   </div>

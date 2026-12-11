@@ -21,14 +21,14 @@
     </div>
   </div>
 
-  <div class="cols">
-    <div class="card">
+  <div class="cols-book">
+    <div class="card card-lift">
       <div class="card-body">
         <div class="month">
           <a class="step" href="/my-bookings/{{.BookingID}}/reschedule?month={{.PrevMonth}}"
              hx-get="/my-bookings/{{.BookingID}}/reschedule?month={{.PrevMonth}}"
              hx-target="#main" hx-push-url="true" aria-label="Previous month">‹</a>
-          <strong>{{.MonthLabel}}</strong>
+          <span class="month-name">{{.MonthLabel}}</span>
           <span class="spacer"></span>
           <a class="step" href="/my-bookings/{{.BookingID}}/reschedule?month={{.NextMonth}}"
              hx-get="/my-bookings/{{.BookingID}}/reschedule?month={{.NextMonth}}"
@@ -39,20 +39,20 @@
           {{range .Weekdays}}<div class="dow">{{.}}</div>{{end}}
           {{range .Days}}
             {{if .Available}}
-          <a class="day{{if not .InMonth}} dim{{end}}{{if eq .Date $.Date}} day-on{{end}}"
+          <a class="day{{if not .InMonth}} dim{{end}}{{if .IsToday}} day-today{{end}}{{if eq .Date $.Date}} day-on{{end}}"
              href="/my-bookings/{{$.BookingID}}/reschedule?date={{.Date}}"
              hx-get="/my-bookings/{{$.BookingID}}/reschedule/slots?date={{.Date}}"
              hx-target="#reschedule-times"
              hx-push-url="/my-bookings/{{$.BookingID}}/reschedule?date={{.Date}}">{{.DayOfMonth}}</a>
             {{else}}
-          <span class="day day-off{{if not .InMonth}} dim{{end}}" aria-disabled="true">{{.DayOfMonth}}</span>
+          <span class="day-off{{if not .InMonth}} dim{{end}}{{if .IsToday}} day-today{{end}}" aria-disabled="true">{{.DayOfMonth}}</span>
             {{end}}
           {{end}}
         </div>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card card-lift slot-panel">
       <div class="card-body" id="reschedule-times">
         {{template "reschedule-times" .}}
       </div>
@@ -63,18 +63,40 @@
 
 {{define "reschedule-times"}}
 {{if not .Date}}
-  <p class="muted">Pick a day to see what's free.</p>
+  <div class="slot-empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+      <path d="M8 3v4M16 3v4M3 11h18"></path>
+    </svg>
+    <p class="slot-empty-title">Pick a day</p>
+    <p class="muted">Choose a date and the free times appear here.</p>
+  </div>
 {{else if not .Times}}
-  <p class="label">{{formatDateLong .Date}}</p>
-  <p class="muted">Nothing free that day.</p>
+  <div class="slot-head"><span class="slot-day">{{formatDateLong .Date}}</span></div>
+  <div class="slot-empty">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>
+    </svg>
+    <p class="slot-empty-title">Nothing free that day</p>
+    <p class="muted">Try another date — your current time is still held until you move it.</p>
+  </div>
 {{else}}
-  <p class="label">{{formatDateLong .Date}}</p>
-  <p class="muted">{{len .Times}} {{plural (len .Times) "time" "times"}} available</p>
+  <div class="slot-head">
+    <span class="slot-day">{{formatDateLong .Date}}</span>
+    <span class="slot-count">{{len .Times}} {{plural (len .Times) "time" "times"}}</span>
+  </div>
   {{/* A POST, not a link: moving a booking changes it, and a GET that
        changes something is one the browser may repeat on a back button. */}}
   <form method="post" action="/my-bookings/{{.BookingID}}/reschedule" class="times">
     {{range .Times}}
-    <button class="time" type="submit" name="start" value="{{.}}">{{formatTime (clockOf .)}}</button>
+    {{/* StartTimesFor yields bare clocks ("14:00"). The handler needs a
+         full wall-clock stamp, so the date goes back on here — exactly as
+         /book does. Submitting {{.}} alone sent "14:00", which the handler
+         rejected as "That time doesn't look right", and no booking could
+         be moved at all. */}}
+    <button class="time" type="submit" name="start" value="{{$.Date}}T{{.}}">{{formatTime .}}</button>
     {{end}}
   </form>
 {{end}}

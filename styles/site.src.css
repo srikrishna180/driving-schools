@@ -310,8 +310,14 @@ p { text-wrap: pretty; }
     @apply border-accent bg-accent font-semibold text-on-accent hover:bg-accent-ink hover:text-on-accent;
     box-shadow: var(--shadow-accent);
   }
-  /* Closed or past: present for alignment, plainly not clickable. */
-  .day-off { @apply border-transparent bg-transparent font-normal text-ink-3/55; }
+  /* Closed or past: present for alignment, plainly not clickable.
+     shadow-none and the neutralised hover are belt and braces — markup
+     that still says "day day-off" would otherwise keep .day's lift and
+     invite a click that does nothing. */
+  .day-off {
+    @apply border-transparent bg-transparent font-normal text-ink-3/55 shadow-none;
+    @apply pointer-events-none hover:translate-y-0 hover:border-transparent hover:bg-transparent hover:shadow-none;
+  }
   /* Today gets a mark even when it is not the selection. */
   .day-today { @apply relative; }
   .day-today::after {
@@ -478,4 +484,16 @@ p { text-wrap: pretty; }
     @apply inline-block h-3 w-3 shrink-0 rounded-[4px] border border-line-firm bg-surface;
   }
   .legend-sep { @apply inline-block h-3 w-px bg-line; }
+}
+
+@layer components {
+  /* The credit line on a learner's page: a figure worth noticing, and a
+     link to where it came from. */
+  .credit-strip {
+    @apply flex items-center gap-3 px-[18px] py-3.5 no-underline;
+    @apply border-accent-line bg-accent-soft hover:border-accent;
+  }
+  /* A button centred in an empty state is not a grid child of .stack, so
+     it needs its own alignment back. */
+  .btn { justify-self: start; }
 }

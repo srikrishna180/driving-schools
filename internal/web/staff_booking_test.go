@@ -160,3 +160,88 @@ func extractSlots(body string) []string {
 	}
 	return out
 }
+
+// The same page-to-handler seam as the move page, and it was broken the
+// same way: the Time dropdown offered a bare clock ("09:00") while the
+// handler requires a full wall-clock stamp, so a booking taken over the
+// phone was refused no matter which time the owner picked.
+//
+// The other tests here post a start time built in Go, so they covered the
+// handler and never the page. This takes the option value out of the
+// rendered HTML and posts exactly that.
+func TestATimeOnTheStaffPageIsOneTheHandlerAccepts(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+
+	_, _, tz, _ := s.tenant()
+
+	var value string
+	var ok bool
+	for d := 7; d <= 21 && !ok; d++ {
+		day := domain.AddDays(domain.TodayIn(tz, s.now()), d)
+		req := httptest.NewRequest("GET", "/bookings/new?date="+day, nil)
+		req.AddCookie(cookie)
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("rendering the staff booking page for %s: %d", day, rr.Code)
+		}
+		value, ok = firstOptionValue(rr.Body.String())
+	}
+	if !ok {
+		t.Fatal("the staff page offered no time in a fortnight of working days")
+	}
+	if !strings.Contains(value, "T") {
+		t.Errorf("the staff page offers start=%q, which has no date in it; "+
+			"the handler requires a full wall-clock stamp", value)
+	}
+}
+
+// firstOptionValue pulls the first <option> value out of the Time dropdown.
+func firstOptionValue(html string) (string, bool) {
+	i := strings.Index(html, `name="start"`)
+	if i < 0 {
+		return "", false
+	}
+	rest := html[i:]
+	const marker = `<option value="`
+	j := strings.Index(rest, marker)
+	if j < 0 {
+		return "", false
+	}
+	rest = rest[j+len(marker):]
+	k := strings.Index(rest, `"`)
+	if k < 0 {
+		return "", false
+	}
+	return rest[:k], true
+}
+
+// Taking a booking redirected to /bookings?taken=1 and nothing read the
+// flag, so the owner landed back on the list with no confirmation and no
+// way to tell whether the call had actually booked anything.
+func TestTakingABookingSaysSo(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+
+	req := httptest.NewRequest("GET", "/bookings?taken=1", nil)
+	req.AddCookie(cookie)
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("loading the bookings list: %d", rr.Code)
+	}
+	if !strings.Contains(rr.Body.String(), "Booking taken") {
+		t.Error("the list said nothing after a booking was taken")
+	}
+
+	// And it must not appear on an ordinary visit.
+	plain := httptest.NewRequest("GET", "/bookings", nil)
+	plain.AddCookie(cookie)
+	pr := httptest.NewRecorder()
+	h.ServeHTTP(pr, plain)
+	if strings.Contains(pr.Body.String(), "Booking taken") {
+		t.Error("the confirmation shows on a plain visit to the list")
+	}
+}

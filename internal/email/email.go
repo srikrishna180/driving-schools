@@ -143,6 +143,13 @@ type Booking struct {
 	Price       float64
 	Address     string
 	ManageURL   string
+
+	// PayOnTheDay marks a booking nobody has paid for yet — one taken
+	// over the phone, where the instructor collects on the day. The
+	// confirmation said "Amount paid" regardless, which told a learner
+	// they had settled a lesson they still owe for. That is the kind of
+	// thing people quote back at you on the doorstep.
+	PayOnTheDay bool
 }
 
 // Confirmation tells someone their booking is made.
@@ -154,7 +161,11 @@ func Confirmation(b Booking, bookingWord string) Message {
 	if b.Address != "" {
 		fmt.Fprintf(&body, "\nWe'll come to you at:\n%s\n", b.Address)
 	}
-	fmt.Fprintf(&body, "\nAmount paid: $%.2f\n", b.Price)
+	if b.PayOnTheDay {
+		fmt.Fprintf(&body, "\nAmount due: $%.2f, payable to your instructor on the day.\n", b.Price)
+	} else {
+		fmt.Fprintf(&body, "\nAmount paid: $%.2f\n", b.Price)
+	}
 	if b.ManageURL != "" {
 		// The guest's only way back to their own booking — they have no
 		// account to sign into.

@@ -45,6 +45,19 @@ var funcs = template.FuncMap{
 		return naive
 	},
 	"money": func(v float64) string { return fmt.Sprintf("$%.2f", v) },
+
+	// A created_at as better-auth and the ledger write it:
+	// "2026-08-31 03:21:10", space-separated and with seconds, rather than
+	// the naive wall-clock strings the rest of the app stores. Rendering it
+	// raw put "2026-08-31 03:21:10" on a customer's credit history, which
+	// is a log line, not a date. The time of day is noise here — what
+	// matters is which day the credit arrived.
+	"formatStamp": func(v string) string {
+		if len(v) < 10 {
+			return v
+		}
+		return domain.FormatDateLong(v[:10])
+	},
 	// A person's first letter, for the placeholder avatars. Range over
 	// runes, not bytes: a name beginning with a non-ASCII letter would
 	// otherwise render as half a character.

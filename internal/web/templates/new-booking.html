@@ -105,7 +105,10 @@
     <div class="field">
       <label class="label" for="start">Time</label>
       <select class="input" id="start" name="start" required>
-        {{range .Times}}<option value="{{.}}">{{formatTime (clockOf .)}}</option>{{end}}
+        {{/* Same seam as the move page: StartTimesFor yields bare clocks,
+             the handler needs a full wall-clock stamp. Submitting {{.}}
+             alone meant no booking could be taken over the phone at all. */}}
+        {{range .Times}}<option value="{{$.Date}}T{{.}}">{{formatTime .}}</option>{{end}}
       </select>
     </div>
 

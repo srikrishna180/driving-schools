@@ -179,3 +179,81 @@ func TestMovingNeedsTheSameNoticeAsCancelling(t *testing.T) {
 		t.Errorf("the refusal did not say why: %s", w.Body.String())
 	}
 }
+
+// The handler tests above all POST a start time built in Go, so they prove
+// the handler works and say nothing about what the page actually submits.
+// The page submitted a bare clock ("14:00") where the handler requires a
+// full wall-clock stamp, so every attempt to move a booking failed with
+// "That time doesn't look right" — a feature entirely broken behind a
+// green suite.
+//
+// This renders the real page, takes a slot button straight out of the HTML,
+// and posts exactly that value. It fails if the two sides ever disagree
+// again.
+func TestASlotOnThePageIsOneTheHandlerAccepts(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "user2@user2.com")
+	id, _ := seedBooking(t, s, "user2@user2.com", 20)
+
+	_, _, tz, _ := s.tenant()
+
+	// Walk forward until a day with free slots turns up rather than
+	// skipping on the first weekend: a skipped test proves nothing, and
+	// this is the only test covering the page-to-handler seam.
+	var value string
+	var ok bool
+	for d := 21; d <= 35 && !ok; d++ {
+		day := domain.AddDays(domain.TodayIn(tz, s.now()), d)
+		req := httptest.NewRequest("GET", "/my-bookings/"+id+"/reschedule?date="+day, nil)
+		req.AddCookie(cookie)
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("rendering the move page for %s: %d", day, rr.Code)
+		}
+		value, ok = firstSlotValue(rr.Body.String())
+	}
+	if !ok {
+		t.Fatal("no free slot in a fortnight of working days; the fixture's " +
+			"availability is wrong, or the page stopped offering slots")
+	}
+	if !strings.Contains(value, "T") {
+		t.Errorf("the page offers start=%q, which has no date in it; "+
+			"the handler requires a full wall-clock stamp", value)
+	}
+
+	form := strings.NewReader("start=" + value)
+	post := httptest.NewRequest("POST", "/my-bookings/"+id+"/reschedule", form)
+	post.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	post.AddCookie(cookie)
+	pr := httptest.NewRecorder()
+	h.ServeHTTP(pr, post)
+
+	if body := pr.Body.String(); strings.Contains(body, "doesn't look right") {
+		t.Fatalf("the handler rejected a time its own page offered: start=%q", value)
+	}
+
+	var got string
+	if err := s.db.QueryRow("SELECT start_time FROM bookings WHERE id = ?", id).Scan(&got); err != nil {
+		t.Fatalf("reading the booking back: %v", err)
+	}
+	if got != value {
+		t.Errorf("booking is at %q, want the submitted %q", got, value)
+	}
+}
+
+// firstSlotValue pulls the value of the first slot button out of rendered
+// HTML, so the test submits what a person clicking the page would.
+func firstSlotValue(html string) (string, bool) {
+	const marker = `name="start" value="`
+	i := strings.Index(html, marker)
+	if i < 0 {
+		return "", false
+	}
+	rest := html[i+len(marker):]
+	j := strings.Index(rest, `"`)
+	if j < 0 {
+		return "", false
+	}
+	return rest[:j], true
+}

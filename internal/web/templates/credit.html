@@ -23,7 +23,7 @@
     <div class="row">
       <span class="grow">
         {{if .Note}}{{.Note}}{{else}}{{if gt .Amount 0.0}}Credit{{else}}Used{{end}}{{end}}
-        <br><span class="muted">{{.CreatedAt}}{{if .NonCash}} · not cash{{end}}</span>
+        <br><span class="muted">{{formatStamp .CreatedAt}}{{if .NonCash}} · not cash{{end}}</span>
       </span>
       <strong class="tabular {{if lt .Amount 0.0}}muted{{end}}">
         {{if gt .Amount 0.0}}+{{end}}{{money .Amount}}

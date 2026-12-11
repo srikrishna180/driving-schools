@@ -89,6 +89,13 @@ func (s *Server) handleBookings(w http.ResponseWriter, r *http.Request) {
 		Rows:       rows,
 	}
 
+	// Taking a booking redirected here with ?taken=1 and nothing read it,
+	// so the owner was dropped back on the list with no word either way
+	// and had to go hunting down the rows to see whether it had worked.
+	if r.URL.Query().Get("taken") != "" {
+		view.Message = "Booking taken. The learner has been emailed the details."
+	}
+
 	// A search types into the list, so only the list is swapped. The URL is
 	// pushed so the result stays linkable and the back button works.
 	if hx.IsPartial(r) && hx.Target(r) == "booking-list" {
