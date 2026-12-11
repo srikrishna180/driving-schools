@@ -99,6 +99,30 @@ var funcs = template.FuncMap{
 		}
 		return "?"
 	},
+	// A float count, for hours: 1 is singular, 1.5 and 0.5 are not.
+	"plural1": func(n float64, one, many string) string {
+		if n == 1 {
+			return one
+		}
+		return many
+	},
+
+	// A percentage for a progress meter, clamped so a value past the cap
+	// cannot render a bar wider than its track.
+	"pct": func(have, total float64) int {
+		if total <= 0 {
+			return 0
+		}
+		p := int(have / total * 100)
+		if p < 0 {
+			return 0
+		}
+		if p > 100 {
+			return 100
+		}
+		return p
+	},
+
 	"plural": func(n int, one, many string) string {
 		if n == 1 {
 			return one

@@ -47,7 +47,22 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run css
-          git diff --stat -- internal/web/static/site.css || true
+
+      # The stylesheet is embedded in the binary, so the deployed app
+      # always gets the version built right here and production is never
+      # wrong. The committed copy is what a developer sees locally,
+      # though, and if the two drift they are debugging a different app
+      # than the one that ships. Caught after an @apply of a utility that
+      # does not exist failed the build quietly and left a stale file
+      # behind.
+      - name: the committed stylesheet is current
+        run: |
+          if ! git diff --quiet -- internal/web/static/site.css; then
+            echo "::error::internal/web/static/site.css is out of date."
+            echo "Run 'npm run css' and commit the result."
+            git diff --stat -- internal/web/static/site.css
+            exit 1
+          fi
       - name: build binary
         env:
           CGO_ENABLED: '0'

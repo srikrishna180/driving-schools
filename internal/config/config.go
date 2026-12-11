@@ -107,6 +107,11 @@ type School struct {
 	// teaches in the car they own, so the choice decides who can take the
 	// booking at all, not just what gets written on it.
 	Transmissions []Transmission
+
+	// The learner-logbook concession this jurisdiction grants. A zero
+	// Multiplier switches it off, which is what every clone that does
+	// not teach driving wants.
+	Logbook domain.LogbookRule
 }
 
 // Transmission is one gearbox a lesson can be taught in.
@@ -167,6 +172,16 @@ var DriveAcademy = School{
 	// needs time to drive between them.
 	TravelBufferMinutes: 30,
 	BookingWindowDays:   60,
+
+	// Queensland: an hour with an accredited instructor counts as three
+	// logbook hours, up to ten instructor hours, against the hundred a
+	// learner needs. Every school advertises the rule; this one tells a
+	// learner where they actually stand against it.
+	Logbook: domain.LogbookRule{
+		Multiplier:         3,
+		MaxInstructorHours: 10,
+		TotalRequired:      100,
+	},
 
 	Transmissions: []Transmission{
 		{Value: "automatic", Label: "Automatic",

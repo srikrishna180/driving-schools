@@ -520,3 +520,17 @@ p { text-wrap: pretty; }
   .lesson-side { @apply flex items-center gap-2; }
   .lesson-side .muted { @apply mr-auto sm:mr-0; }
 }
+
+@layer components {
+  /* A learner's progress against the logbook concession. */
+  .logbook { @apply grid gap-2.5 px-[18px] py-4; }
+  .logbook-head { @apply flex items-baseline justify-between gap-3; }
+  .logbook-title { @apply text-[13.5px] font-semibold; }
+  .logbook-total { @apply font-mono text-[17px] font-semibold tabular-nums text-accent-ink; }
+  .logbook-note { @apply text-[12.5px] leading-relaxed text-ink-2; }
+
+  /* A plain progress track. Accent fill, because this is the learner
+     making progress, not a status. */
+  .meter { @apply h-2 w-full overflow-hidden rounded-full bg-surface-2; }
+  .meter > span { @apply block h-full rounded-full bg-accent transition-[width] duration-500; }
+}

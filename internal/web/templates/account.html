@@ -15,6 +15,33 @@
     </a>
   </header>
 
+  {{if and (not .LogbookRule.Off) (gt .Logbook.TaughtHours 0.0)}}
+  {{/* Every school in Brisbane advertises the three-for-one rule. None
+       of them tell a learner where they stand against it, so people
+       count it on paper and either get it wrong or stop booking early
+       having lost track of hours they still had. */}}
+  <div class="card logbook">
+    <div class="logbook-head">
+      <span class="logbook-title">Logbook hours</span>
+      <span class="logbook-total">{{.Logbook.LogbookHours}}{{if gt .Logbook.MaxLogbookHours 0.0}} of {{.Logbook.MaxLogbookHours}}{{end}}</span>
+    </div>
+    {{if gt .Logbook.MaxLogbookHours 0.0}}
+    <div class="meter" role="img"
+         aria-label="{{.Logbook.LogbookHours}} of {{.Logbook.MaxLogbookHours}} logbook hours earned">
+      <span style="width:{{pct .Logbook.LogbookHours .Logbook.MaxLogbookHours}}%"></span>
+    </div>
+    {{end}}
+    <p class="logbook-note">
+      You've had {{.Logbook.TaughtHours}} {{plural1 .Logbook.TaughtHours "hour" "hours"}} with us, which
+      {{if gt .Logbook.MaxLogbookHours 0.0}}counts as {{.Logbook.LogbookHours}} logbook hours.
+        {{if .Logbook.CapReached}}That's the full concession — further lessons still count as one hour each.
+        {{else}}{{.Logbook.RemainingHours}} more {{plural1 .Logbook.RemainingHours "hour" "hours"}} still earns triple.{{end}}
+      {{else}}counts as {{.Logbook.LogbookHours}} logbook hours.{{end}}
+      {{if gt .LogbookRule.TotalRequired 0.0}}You need {{.LogbookRule.TotalRequired}} in total.{{end}}
+    </p>
+  </div>
+  {{end}}
+
   {{if gt .Credit 0.0}}
   <a class="card credit-strip" href="/my-credit">
     <span class="grow">

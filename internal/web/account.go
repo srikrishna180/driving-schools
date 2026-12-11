@@ -125,6 +125,11 @@ type accountView struct {
 	// Moved is set by the redirect after a successful reschedule, so the
 	// confirmation survives the redirect that stops a refresh re-posting.
 	Moved bool
+
+	// Where this learner stands against the logbook concession. Zero
+	// Multiplier on the rule means the panel never renders.
+	Logbook     domain.LogbookProgress
+	LogbookRule domain.LogbookRule
 }
 
 func (s *Server) handleMyBookings(w http.ResponseWriter, r *http.Request) {
@@ -214,6 +219,7 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 	defer rows.Close()
 
 	now := s.now()
+	var taughtMinutes int
 	for rows.Next() {
 		var b accountBooking
 		if err := rows.Scan(&b.ID, &b.StartTime, &b.EndTime, &b.Price,
@@ -223,13 +229,28 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 		past := domain.IsPast(b.StartTime, tz, now)
 		b.CanCancel = b.Status == "confirmed" && !past
 
+		// Logbook hours are earned by lessons that happened. A lesson
+		// still to come has not been taught, and a cancelled one never
+		// was — counting either would tell a learner they have hours
+		// they cannot claim, which is worse than not counting at all,
+		// because they would find out at the licence counter.
+		if b.Status == "completed" || (past && b.Status == "confirmed") {
+			taughtMinutes += domain.MinutesBetween(b.StartTime, b.EndTime)
+		}
+
 		if past || b.Status != "confirmed" {
 			view.Past = append(view.Past, b)
 		} else {
 			view.Upcoming = append(view.Upcoming, b)
 		}
 	}
-	return view, rows.Err()
+	if err := rows.Err(); err != nil {
+		return view, err
+	}
+
+	view.LogbookRule = s.cfg.Logbook
+	view.Logbook = domain.Logbook(s.cfg.Logbook, taughtMinutes)
+	return view, nil
 }
 
 // handleCancelOwnBooking lets a customer call off their own booking.
