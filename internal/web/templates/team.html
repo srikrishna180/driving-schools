@@ -72,11 +72,43 @@
           </div>
           <form method="post" action="/logout"><button class="btn btn-quiet">Log out</button></form>
         {{end}}
+      {{else if .NeedsAccount}}
+        {{/* Nobody has this address yet, so they set up here rather than
+             being sent to a /signup route that never existed. The email
+             is the invitation's and is not editable: it is what the
+             owner typed, and it is what makes this safe to offer. */}}
+        <form class="grid gap-4" method="post" action="/accept-invite">
+          <input type="hidden" name="token" value="{{.Token}}">
+          <label class="field">
+            <span class="label">Your name</span>
+            <input class="input" type="text" name="name" autocomplete="name"
+                   required autofocus>
+            <span class="hint">This is the name learners see.</span>
+          </label>
+          <label class="field">
+            <span class="label">Email</span>
+            <input class="input" type="email" value="{{.Invitation.Email}}"
+                   disabled>
+            <span class="hint">The address your invitation was sent to.</span>
+          </label>
+          <label class="field">
+            <span class="label">Choose a password</span>
+            <input class="input" type="password" name="password" minlength="8"
+                   autocomplete="new-password" required>
+            <span class="hint">At least 8 characters. A short phrase works well.</span>
+          </label>
+          <button class="btn btn-primary" type="submit">Join {{.SchoolName}}</button>
+        </form>
+        <a class="muted center" href="/login?returnTo=/accept-invite?token={{.Token}}">
+          I already have an account</a>
       {{else}}
-        <a class="btn center" href="/login?returnTo=/accept-invite?token={{.Token}}">
+        {{/* That address has an account already, so there is nothing to
+             create — and offering a password here would make an
+             invitation a way into an account that exists. */}}
+        <a class="btn btn-primary center" href="/login?returnTo=/accept-invite?token={{.Token}}">
           Log in to accept</a>
-        <a class="muted center" href="/signup?returnTo=/accept-invite?token={{.Token}}">
-          Or create an account</a>
+        <p class="muted text-sm center">You already have an account on
+          {{.Invitation.Email}}. Sign in and the invitation will be waiting.</p>
       {{end}}
     </div>
   {{end}}

@@ -104,6 +104,31 @@ func (m *Manager) SpendResetToken(token string, now time.Time) (string, error) {
 	return userID, nil
 }
 
+// ResetTokenUsable says whether a token would be accepted, without
+// spending it.
+//
+// The page that asks for a new password needs this: it used to render the
+// form for any token at all, so somebody clicking a week-old link from
+// their inbox was shown a cheerful "Choose a new password", picked one,
+// submitted it, and only then was told the link was dead.
+//
+// Deliberately does not delete the row — merely opening the page must not
+// burn the token, or the form could never be submitted.
+func (m *Manager) ResetTokenUsable(token string, now time.Time) bool {
+	if token == "" {
+		return false
+	}
+	var expiresAt string
+	err := m.db.QueryRow(
+		"SELECT expires_at FROM verification WHERE identifier = ?", resetPrefix+token,
+	).Scan(&expiresAt)
+	if err != nil {
+		return false
+	}
+	ms, err := strconv.ParseInt(expiresAt, 10, 64)
+	return err == nil && !now.After(time.UnixMilli(ms))
+}
+
 // SetPassword replaces somebody's password and ends every session they had.
 //
 // Revoking sessions is the point, not a side effect: if the reason for

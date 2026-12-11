@@ -146,12 +146,26 @@ func Accept(db *store.DB, token, userID, userEmail string, now time.Time) error 
 		}
 
 		if n, _ := res.RowsAffected(); n == 0 {
+			// Their own name, not their address. This used to insert the
+			// email as the name, so somebody who joined by invitation was
+			// called "sam@example.com" on the team list, on the public
+			// booking page and in every confirmation email a learner got.
+			//
+			// Read inside the transaction: the user row exists by now,
+			// and it is where the name they typed went.
+			name := inv.Email
+			var stored string
+			if err := tx.QueryRow("SELECT coalesce(name, '') FROM user WHERE id = ?",
+				userID).Scan(&stored); err == nil && strings.TrimSpace(stored) != "" {
+				name = strings.TrimSpace(stored)
+			}
+
 			if _, err := tx.Exec(`
 				INSERT INTO instructors (
 					id, tenant_id, user_id, name, email, role,
 					takes_bookings, hourly_rate
 				) VALUES (?, ?, ?, ?, ?, ?, 1, 0)`,
-				domain.NewID(), tenantID, userID, inv.Email, inv.Email, inv.Role,
+				domain.NewID(), tenantID, userID, name, inv.Email, inv.Role,
 			); err != nil {
 				return err
 			}

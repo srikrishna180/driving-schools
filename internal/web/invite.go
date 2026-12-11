@@ -1,10 +1,12 @@
 package web
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
+	"github.com/srikrishna180/driving-schools/internal/auth"
 	"github.com/srikrishna180/driving-schools/internal/email"
 	"github.com/srikrishna180/driving-schools/internal/hx"
 	"github.com/srikrishna180/driving-schools/internal/invite"
@@ -132,6 +134,16 @@ type acceptView struct {
 	YourEmail  string
 	Token      string
 	Error      string
+	// NeedsAccount is somebody invited who has no account yet: they set
+	// a name and a password here. The alternative was the "create an
+	// account" link this page used to show, which pointed at a /signup
+	// route that did not exist, so a new instructor's only route in was
+	// a 404.
+	//
+	// There is still no self-serve sign-up. This is reachable only with
+	// a live invitation, and the address is the invitation's, not the
+	// form's.
+	NeedsAccount bool
 }
 
 // handleAcceptForm shows who an invitation is for, before anybody acts.
@@ -155,6 +167,11 @@ func (s *Server) handleAcceptForm(w http.ResponseWriter, r *http.Request) {
 	if user, err := s.sessions.FromRequest(r); err == nil {
 		view.SignedIn = true
 		view.YourEmail = user.Email
+	} else {
+		// Offer to set a password only when that address has no account.
+		// Offering it to an address that does would make an invitation
+		// token a way to take over somebody's existing account.
+		view.NeedsAccount = !s.sessions.HasAccount(inv.Email)
 	}
 
 	render(w, r, "accept", view)
@@ -167,6 +184,12 @@ func (s *Server) handleAccept(w http.ResponseWriter, r *http.Request) {
 
 	user, err := s.sessions.FromRequest(r)
 	if err != nil {
+		// Not signed in. If they sent a password they are the invited
+		// person creating their account; otherwise send them to sign in.
+		if pw := r.FormValue("password"); pw != "" {
+			s.createAccountFromInvite(w, r, token, r.FormValue("name"), pw, schoolName)
+			return
+		}
 		hx.SeeOther(w, r, "/login?returnTo=/accept-invite?token="+token)
 		return
 	}
@@ -192,5 +215,71 @@ func (s *Server) handleAccept(w http.ResponseWriter, r *http.Request) {
 	}
 
 	slog.Info("invitation accepted", "user", user.ID)
+	hx.SeeOther(w, r, "/dashboard")
+}
+
+// createAccountFromInvite is the only way an account is created with a
+// password in this app, and it needs a live invitation to reach.
+//
+// The address comes from the invitation every time. The form supplies a
+// display name and a password and nothing else that matters — otherwise
+// anybody holding a token could create an account on somebody else's
+// address, or reset the password on one that already exists.
+func (s *Server) createAccountFromInvite(w http.ResponseWriter, r *http.Request,
+	token, name, password, schoolName string) {
+
+	view := acceptView{Title: "Join the team", SchoolName: schoolName, Token: token}
+
+	inv, err := invite.Resolve(s.db, token, s.now())
+	if err != nil {
+		view.Error = "That invitation has expired or been used already."
+		renderNamed(w, r, "accept", view, http.StatusUnprocessableEntity)
+		return
+	}
+	view.Invitation = inv
+	view.NeedsAccount = true
+
+	if len(password) < minPasswordLength {
+		view.Error = "Please choose a password of at least 8 characters."
+		renderNamed(w, r, "accept", view, http.StatusUnprocessableEntity)
+		return
+	}
+	if strings.TrimSpace(name) == "" {
+		view.Error = "Please tell us your name — it is what learners see."
+		renderNamed(w, r, "accept", view, http.StatusUnprocessableEntity)
+		return
+	}
+
+	userID, err := s.sessions.CreateUserWithPassword(name, inv.Email, password, s.now())
+	if errors.Is(err, auth.ErrEmailTaken) {
+		// Raced, or they had an account all along. Signing in is the
+		// right next step, and the invitation is still unused.
+		hx.SeeOther(w, r, "/login?returnTo=/accept-invite?token="+token)
+		return
+	}
+	if err != nil {
+		slog.Error("could not create an invited account", "err", err)
+		view.Error = "Couldn't set up your account just now."
+		renderNamed(w, r, "accept", view, http.StatusInternalServerError)
+		return
+	}
+
+	if err := s.sessions.Create(w, userID); err != nil {
+		slog.Error("could not sign in a new staff member", "err", err)
+		view.Error = "Your account was created — please sign in."
+		renderNamed(w, r, "accept", view, http.StatusInternalServerError)
+		return
+	}
+
+	// Only now is the token spent, and in the same transaction as the
+	// instructor row, exactly as the signed-in path does it.
+	if err := invite.Accept(s.db, token, userID, inv.Email, s.now()); err != nil {
+		slog.Error("account made but invitation not accepted", "err", err)
+		view.Error = "Your account is ready, but joining the team didn't finish. " +
+			"Please ask for a fresh invitation."
+		renderNamed(w, r, "accept", view, http.StatusInternalServerError)
+		return
+	}
+
 	hx.SeeOther(w, r, "/dashboard")
 }

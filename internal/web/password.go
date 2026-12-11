@@ -23,6 +23,10 @@ type passwordView struct {
 	Message    string
 	Error      string
 	Done       bool
+	// Dead is a link that has expired or already been used. Decided
+	// before the form is drawn, so nobody chooses a password only to be
+	// told afterwards that it was never going to work.
+	Dead bool
 }
 
 func (s *Server) handleForgotForm(w http.ResponseWriter, r *http.Request) {
@@ -69,10 +73,23 @@ func (s *Server) handleForgot(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleResetForm(w http.ResponseWriter, r *http.Request) {
 	_, schoolName, _, _ := s.tenant()
+	token := r.URL.Query().Get("token")
+
+	// Checked here, not only on submit. The token is not spent by
+	// looking, so the form below still works; what this avoids is
+	// someone clicking an old link, choosing a password, and learning
+	// only then that they have to start again.
+	dead := !s.sessions.ResetTokenUsable(token, s.now())
+
+	title := "Choose a new password"
+	if dead {
+		title = "That link has expired"
+	}
 	render(w, r, "reset", passwordView{
-		Title:      "Choose a new password",
+		Title:      title,
 		SchoolName: schoolName,
-		Token:      r.URL.Query().Get("token"),
+		Token:      token,
+		Dead:       dead,
 	})
 }
 
