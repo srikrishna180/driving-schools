@@ -1,6 +1,7 @@
 package web
 
 import (
+	"github.com/srikrishna180/driving-schools/internal/domain"
 	"net/http"
 
 	"github.com/srikrishna180/driving-schools/internal/booking"
@@ -34,7 +35,7 @@ type creditView struct {
 
 func (s *Server) handleMyCredit(w http.ResponseWriter, r *http.Request) {
 	c := customerFrom(r)
-	_, schoolName, _, _ := s.tenant()
+	_, schoolName, tz, _ := s.tenant()
 
 	rows, err := s.db.Query(`
 		SELECT amount, COALESCE(note, ''), COALESCE(type, ''),
@@ -60,6 +61,10 @@ func (s *Server) handleMyCredit(w http.ResponseWriter, r *http.Request) {
 		// stood then, which is what makes the list explain the total.
 		running = round2(running + e.Amount)
 		e.Running = running
+
+		// Stored as a UTC instant; shown in the school's zone. Printing
+		// the stored date put credit issued before 10am on the day before.
+		e.CreatedAt = domain.FromSQLStamp(e.CreatedAt, tz)
 		entries = append(entries, e)
 	}
 

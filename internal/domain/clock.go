@@ -280,3 +280,28 @@ func KnownZone(tz string) bool {
 	_, err := time.LoadLocation(tz)
 	return err == nil
 }
+
+// FromSQLStamp renders a database timestamp — the "2006-01-02 15:04:05"
+// UTC form that better-auth and the audit log write — as a wall-clock
+// string in a zone.
+//
+// These are genuine instants, unlike the naive booking times, so they are
+// rightly stored in UTC. Displaying them is where it goes wrong: slicing
+// the date off the stored string shows the UTC day, so under AEST (+10)
+// everything logged between midnight and 10am is reported as having
+// happened the day before. An audit trail that misdates the morning is
+// worse than no audit trail, because it is believed.
+//
+// An unparseable value is returned unchanged rather than guessed at.
+func FromSQLStamp(stamp, tz string) string {
+	for _, layout := range []string{
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05Z07:00",
+		"2006-01-02 15:04:05.999999999-07:00",
+	} {
+		if t, err := time.ParseInLocation(layout, stamp, time.UTC); err == nil {
+			return FromInstant(t, tz)
+		}
+	}
+	return stamp
+}
