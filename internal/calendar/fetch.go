@@ -86,6 +86,17 @@ func checkHost(host string) error {
 		return ErrPrivateHost
 	}
 
+	// An IP literal is judged on its own, never by asking a resolver: the
+	// shorthand forms (127.1, 2130706433, 0x7f000001) are expanded by some
+	// resolvers and rejected by others, so DNS is not a sound place to
+	// decide this. See parseIPLoose.
+	if ip := parseIPLoose(host); ip != nil {
+		if isPrivate(ip) {
+			return ErrPrivateHost
+		}
+		return nil
+	}
+
 	ips, err := net.LookupIP(host)
 	if err != nil {
 		return ErrUnreachable
@@ -157,7 +168,10 @@ func safeClient() *http.Client {
 				if err != nil {
 					return nil, err
 				}
-				if ip := net.ParseIP(host); ip != nil && isPrivate(ip) {
+				// parseIPLoose, not net.ParseIP: addr still holds whatever
+				// the URL said, so a shorthand literal would otherwise be
+				// handed straight to the resolver.
+				if ip := parseIPLoose(host); ip != nil && isPrivate(ip) {
 					return nil, ErrPrivateHost
 				}
 				return dialer.DialContext(ctx, network, addr)
