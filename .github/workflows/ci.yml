@@ -1,8 +1,12 @@
 name: ci
 
+# Tests run on every branch; only main deploys (the deploy job checks the
+# ref itself). Testing main alone means a branch's first honest run is
+# after the merge — and CI runs on Linux while development happens on a
+# Mac, which is exactly how an SSRF hole in the calendar fetcher passed
+# locally and failed here.
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
