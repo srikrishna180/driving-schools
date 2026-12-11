@@ -314,6 +314,13 @@ type LeaveResult struct {
 	Cancelled int
 	Failed    int
 	Credited  float64
+	// Done carries each cancellation's outcome so the caller can tell
+	// the people it affected. Without it the summary said "3 bookings
+	// cancelled and $210 credited back" to the owner and the three
+	// customers heard nothing at all — the exact case this feature
+	// exists for, an instructor off sick leaving learners to turn up to
+	// a closed school.
+	Done []Outcome
 }
 
 // CancelForLeave calls off everything in a date range.
@@ -341,6 +348,7 @@ func CancelForLeave(db *store.DB, instructorID, fromDate, toDate string,
 		}
 		res.Cancelled++
 		res.Credited += out.Credited
+		res.Done = append(res.Done, out)
 	}
 	return res, nil
 }

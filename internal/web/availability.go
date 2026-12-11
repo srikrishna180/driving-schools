@@ -287,6 +287,13 @@ func (s *Server) handleAvailabilitySave(w http.ResponseWriter, r *http.Request) 
 			view.Error = "Couldn't cancel those bookings."
 			break
 		}
+		// Tell each of them. Leave is the case where this matters most:
+		// nobody cancelled their own lesson, so without a word they
+		// arrive to a closed school.
+		for _, out := range res.Done {
+			s.afterCancellation(r.Context(), out.BookingID, out)
+		}
+
 		dates, err := schedule.AddTimeOff(s.db, actor, in)
 		if err != nil {
 			view.Error = err.Error()

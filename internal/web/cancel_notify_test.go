@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -188,4 +189,45 @@ func instructorNamed(t *testing.T, s *Server, name string) string {
 		t.Fatalf("finding %s: %v", name, err)
 	}
 	return id
+}
+
+// Leave is the case this matters most for: nobody cancelled their own
+// lesson, so without a word they arrive to a closed school. The bulk
+// path went around the per-booking notifier, so the owner read "2
+// bookings cancelled and $140 credited back" and the two learners heard
+// nothing.
+func TestTakingLeaveTellsEveryoneItStrands(t *testing.T) {
+	s, h, box := serverWithPostbox(t)
+	inst := instructorNamed(t, s, "Ivan Instructor")
+
+	const day = "2097-05-14"
+	bookingOn(t, s, inst, clientOf(t, s, "user1@user1.com"), day+"T09:00", day+"T10:00")
+	bookingOn(t, s, inst, clientOf(t, s, "user2@user2.com"), day+"T11:00", day+"T12:00")
+
+	form := url.Values{
+		"intent":       {"cancel_clashing"},
+		"instructorId": {inst},
+		"date":         {day},
+		"allDay":       {"1"},
+		"reason":       {"Off sick"},
+	}
+	req := httptest.NewRequest("POST", "/availability", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.AddCookie(signIn(t, s, "owner@owner.com"))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK && w.Code != http.StatusSeeOther {
+		t.Fatalf("taking leave: status %d", w.Code)
+	}
+
+	msgs := box.waitFor(t, 2, "both stranded learners must be told")
+	var told int
+	for _, m := range msgs {
+		if strings.Contains(strings.ToLower(m.Subject), "cancel") {
+			told++
+		}
+	}
+	if told < 2 {
+		t.Errorf("only %d of 2 learners were told their lesson was off", told)
+	}
 }
