@@ -16,6 +16,17 @@
 <form class="grid gap-4" method="post" action="/login"
       hx-post="/login" hx-target="#login-form" hx-swap="innerHTML">
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{/* Their password still works — the app, not the credential, is what
+       ends their access — so without this they sign in successfully and
+       cannot understand why the dashboard is gone. */}}
+  {{if .Removed}}
+  <div class="note note-warn" role="status">
+    <strong>You're no longer on the team here.</strong>
+    Your sign-in still works, but the staff area isn't available to you.
+    If that's a mistake, ask the school to add you back.
+  </div>
+  {{end}}
   <input type="hidden" name="returnTo" value="{{.ReturnTo}}">
 
   <label class="grid gap-1.5">

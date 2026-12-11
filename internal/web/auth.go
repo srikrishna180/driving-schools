@@ -27,20 +27,48 @@ type loginView struct {
 	// Google mirrors whether the provider is configured, so the page never
 	// shows a button that cannot work.
 	Google bool
+	// Removed explains why somebody who signed in perfectly well cannot
+	// reach the dashboard any more.
+	Removed bool
 }
 
 func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
-	if _, err := s.sessions.FromRequest(r); err == nil {
-		hx.SeeOther(w, r, "/dashboard")
-		return
-	}
 	_, schoolName, _, _ := s.tenant()
+	removed := r.URL.Query().Get("removed") != ""
+
+	// Somebody already signed in goes where they actually belong. Sending
+	// everyone to /dashboard put a removed instructor in a loop: the
+	// dashboard bounced them here, here bounced them back, and the
+	// browser gave up with "too many redirects" instead of ever showing
+	// the explanation this page exists to give.
+	if user, err := s.sessions.FromRequest(r); err == nil {
+		if dest := s.whereInsteadOfStaff(user.ID, r.URL.Path); dest != removedDestination {
+			if s.isActiveStaff(user.ID) {
+				hx.SeeOther(w, r, "/dashboard")
+			} else {
+				hx.SeeOther(w, r, dest)
+			}
+			return
+		}
+		// A removed instructor. Stay here and say so.
+		removed = true
+	}
+
 	render(w, r, "login", loginView{
 		Title:      "Log in",
 		SchoolName: schoolName,
 		ReturnTo:   r.URL.Query().Get("returnTo"),
 		Google:     s.google != nil,
+		Removed:    removed,
 	})
+}
+
+// isActiveStaff is the same question requireStaff asks.
+func (s *Server) isActiveStaff(userID string) bool {
+	var n int
+	s.db.QueryRow(`SELECT count(*) FROM instructors
+	               WHERE user_id = ? AND deactivated_at IS NULL`, userID).Scan(&n)
+	return n > 0
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {

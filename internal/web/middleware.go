@@ -99,7 +99,7 @@ func (s *Server) whereInsteadOfStaff(userID, path string) string {
 	s.db.QueryRow(`SELECT count(*) FROM instructors
 	               WHERE user_id = ? AND deactivated_at IS NOT NULL`, userID).Scan(&deactivated)
 	if deactivated > 0 {
-		return "/login?removed=1"
+		return removedDestination
 	}
 
 	var isCustomer int
@@ -113,3 +113,7 @@ func (s *Server) whereInsteadOfStaff(userID, path string) string {
 	// here for them.
 	return "/book"
 }
+
+// removedDestination is where a removed instructor is sent, and the one
+// value handleLoginForm must not bounce back from.
+const removedDestination = "/login?removed=1"

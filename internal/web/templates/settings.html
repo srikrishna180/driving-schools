@@ -5,6 +5,39 @@
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
+  {{/* Removing somebody clears their working week and takes away their
+       sign-in, and used to leave confirmed lessons pointing at them —
+       so a learner kept an appointment with somebody who could no
+       longer turn up, and was never told. Same two-step as whole-day
+       time off: show what it strands, make the owner choose. */}}
+  {{if .RemovalClashes}}
+  <div class="card stack note-warn">
+    <h2 class="section-title">{{.RemovalName}} is still booked for these lessons</h2>
+    <p class="muted">Removing someone doesn't cancel their lessons. Choose what happens.</p>
+    <div class="rows">
+      {{range .RemovalClashes}}
+      <div class="row">
+        <span class="grow">{{formatDateTime .StartTime}} — {{.ClientName}}</span>
+        <span class="muted">{{money .Price}}</span>
+      </div>
+      {{end}}
+    </div>
+    <div class="actions">
+      <form method="post" action="/settings" hx-post="/settings" hx-target="#main">
+        <input type="hidden" name="intent" value="remove_cancelling">
+        <input type="hidden" name="instructor" value="{{.RemovalTarget}}">
+        <button class="btn" type="submit">Cancel them and credit everyone</button>
+      </form>
+      <form method="post" action="/settings" hx-post="/settings" hx-target="#main">
+        <input type="hidden" name="intent" value="remove">
+        <input type="hidden" name="confirmed" value="1">
+        <input type="hidden" name="instructor" value="{{.RemovalTarget}}">
+        <button class="btn btn-quiet" type="submit">Keep them — I'll sort it out</button>
+      </form>
+    </div>
+  </div>
+  {{end}}
+
   <div class="card">
     <div class="card-head"><span class="card-title">School</span></div>
     <div class="card-body">

@@ -10,6 +10,8 @@ import (
 	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/domain"
 	"github.com/srikrishna180/driving-schools/internal/hx"
+	"github.com/srikrishna180/driving-schools/internal/schedule"
+	"github.com/srikrishna180/driving-schools/internal/store"
 )
 
 // Settings.
@@ -62,6 +64,17 @@ type settingsView struct {
 
 	Message string
 	Error   string
+
+	// Set when removing somebody would strand lessons they are still
+	// booked for. Removal used to go straight through: their working
+	// week was cleared and their sign-in taken away while confirmed
+	// lessons stayed pointing at them, so learners kept an appointment
+	// with somebody who could no longer turn up and were never told.
+	//
+	// The same two-step the whole-day time-off screen already uses.
+	RemovalClashes []schedule.Clash
+	RemovalTarget  string
+	RemovalName    string
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
@@ -234,6 +247,27 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 			"staff.restored", "Brought back onto the team", "instructor", id, s.now())
 		redraw("They're back on the team, with a blank working week.", "", http.StatusOK)
 
+	case "remove_cancelling":
+		// The owner chose to call the lessons off. Every one is a
+		// *school* cancellation — full credit, no fee, and each learner
+		// is told. None of this is their doing.
+		id := r.FormValue("instructor")
+		zone := s.timezone()
+		today := domain.TodayIn(zone, s.now())
+		res, err := booking.CancelForLeave(s.db, id, today, theEndOfTime,
+			actorFor(st), s.now(), zone, s.cfg.CancellationTiers)
+		if err != nil {
+			redraw("", "Couldn't cancel their lessons.", http.StatusInternalServerError)
+			return
+		}
+		for _, out := range res.Done {
+			s.afterCancellation(r.Context(), out.BookingID, out)
+		}
+		r.Form.Set("confirmed", "1")
+		s.removeStaffNoted(w, r, st, redraw, plural(res.Cancelled,
+			"1 lesson cancelled and the learner credited.",
+			"%d lessons cancelled and those learners credited."))
+
 	case "transfer":
 		s.transferOwnership(w, r, st, redraw)
 
@@ -248,6 +282,13 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 // reference it, and "who taught this lesson" has to stay answerable.
 func (s *Server) removeStaff(w http.ResponseWriter, r *http.Request, st Staff,
 	redraw func(string, string, int)) {
+	s.removeStaffNoted(w, r, st, redraw, "")
+}
+
+// removeStaffNoted is removeStaff with a sentence about what was done to
+// their lessons first, so one message covers both halves of the job.
+func (s *Server) removeStaffNoted(w http.ResponseWriter, r *http.Request, st Staff,
+	redraw func(string, string, int), note string) {
 
 	id := r.FormValue("instructor")
 	if id == st.InstructorID {
@@ -278,9 +319,28 @@ func (s *Server) removeStaff(w http.ResponseWriter, r *http.Request, st Staff,
 		return
 	}
 
+	today := domain.TodayIn(s.timezone(), s.now())
+
+	// Face the owner with what this strands before anything happens.
+	// "confirmed" means they have seen the list and chosen to go on.
+	if r.FormValue("confirmed") == "" {
+		clashes, err := schedule.ClashesFor(s.db, id, today, theEndOfTime, today)
+		if err == nil && len(clashes) > 0 {
+			view, err := s.buildSettings(r, "", "")
+			if err != nil {
+				fail(w, r, http.StatusInternalServerError, "Couldn't load settings.")
+				return
+			}
+			view.RemovalClashes = clashes
+			view.RemovalTarget = id
+			view.RemovalName = nameOf(s.db, id)
+			renderNamed(w, r, "settings", view, http.StatusOK)
+			return
+		}
+	}
+
 	// Clears forward-looking scheduling only. Past rows stay: they explain
 	// history. Time off dated in the past is left alone for the same reason.
-	today := domain.TodayIn(s.timezone(), s.now())
 	err = s.db.Tx(func(tx *sql.Tx) error {
 		if _, err := tx.Exec(`UPDATE instructors SET deactivated_at = CURRENT_TIMESTAMP
 		                      WHERE id = ?`, id); err != nil {
@@ -308,8 +368,29 @@ func (s *Server) removeStaff(w http.ResponseWriter, r *http.Request, st Staff,
 
 	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
 		"staff.removed", "Removed from the team", "instructor", id, s.now())
-	redraw("Removed. Their past lessons still name them.", "", http.StatusOK)
+	done := "Removed. Their past lessons still name them."
+	if note != "" {
+		done = note + " " + done
+	}
+	redraw(done, "", http.StatusOK)
 }
+
+// nameOf is for a confirmation that names the person rather than an id.
+func nameOf(db *store.DB, instructorID string) string {
+	var name string
+	db.QueryRow("SELECT name FROM instructors WHERE id = ?", instructorID).Scan(&name)
+	return name
+}
+
+// theEndOfTime bounds a search that should have no upper bound.
+//
+// Removal must strand nothing, so it looks at every confirmed lesson
+// still to come rather than a window. A fixed lookahead of a year or two
+// is the kind of thing that works until a school imports a season of
+// bookings or lengthens its booking window, and then quietly misses the
+// far end. Times are stored as sortable wall-clock strings, so this
+// compares correctly and costs nothing.
+const theEndOfTime = "9999-12-31"
 
 // transferOwnership hands the school to somebody else.
 //
