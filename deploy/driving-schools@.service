@@ -1,0 +1,45 @@
+# A systemd template: one unit per school.
+#
+#   systemctl enable --now driving-schools@drive-academy
+#   systemctl enable --now driving-schools@second-school
+#
+# A template rather than one unit per customer because this app is
+# clone-per-customer: each gets its own process, its own SQLite file and
+# its own domain, and nothing is shared but the binary. Adding a school
+# is a directory, an env file and one systemctl command.
+
+[Unit]
+Description=Driving school booking app (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Per-school environment: secrets, Stripe keys, the public URL.
+EnvironmentFile=/etc/driving-schools/%i.env
+Environment=DATABASE_PATH=/var/lib/driving-schools/%i/app.db
+ExecStart=/usr/local/bin/driving-schools
+WorkingDirectory=/var/lib/driving-schools/%i
+
+# The app shuts down on SIGTERM rather than dying mid-request: a booking
+# cut off halfway is a customer who paid and got nothing.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+Restart=always
+RestartSec=2
+
+# A dedicated user with no login and no home. The app needs exactly one
+# writable path and nothing else.
+User=driving
+Group=driving
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/driving-schools/%i
+# SQLite needs to create -wal and -shm beside the database, so the
+# DIRECTORY is writable, not just the file.
+
+[Install]
+WantedBy=multi-user.target

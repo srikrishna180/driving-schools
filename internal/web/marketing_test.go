@@ -756,3 +756,36 @@ func TestAFormPostIsNeverRedirectedAcrossHosts(t *testing.T) {
 		t.Fatal("a form post was redirected across hosts")
 	}
 }
+
+func TestTheHealthCheckIsNeverRedirected(t *testing.T) {
+	// The platform reaches the machine directly, by address, with no idea
+	// what the canonical host is. A 301 here is a machine the proxy
+	// believes is unhealthy — it took the whole site down exactly once.
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	for _, host := range []string{"172.19.1.2", "172.19.1.2:8080", "[fdaa:b::2]:8080", "healthcheck"} {
+		r := httptest.NewRequest("GET", "http://x/health", nil)
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("health check from %q got %d, want 200", host, w.Code)
+		}
+	}
+}
+
+func TestInfrastructureReachingUsByAddressIsNotRedirected(t *testing.T) {
+	s, h := testServer(t)
+	s.appURL = "https://www.driveacademy.au"
+
+	r := httptest.NewRequest("GET", "http://x/", nil)
+	r.Host = "172.19.1.2"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code == http.StatusMovedPermanently {
+		t.Error("a request by IP was redirected to the canonical host")
+	}
+}

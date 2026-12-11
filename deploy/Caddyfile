@@ -1,0 +1,36 @@
+# TLS and routing.
+#
+# Caddy gets a Let's Encrypt certificate per domain automatically and
+# renews it — which is the one job Fly was doing that a bare droplet does
+# not. Nothing here needs a certificate path, because there isn't one to
+# manage.
+#
+# One block per school. The app listens on a loopback port; Caddy is the
+# only thing bound to :443.
+
+# --- Drive Academy -----------------------------------------------------
+www.driveacademy.au {
+	reverse_proxy 127.0.0.1:8081
+
+	# The app's own canonical-host redirect handles apex and app., but
+	# only for requests that reach it. These two exist so a certificate
+	# is issued for them at all.
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/driveacademy.log
+		format json
+	}
+}
+
+driveacademy.au, app.driveacademy.au {
+	# Passed through rather than redirected here, so the Go app decides.
+	# It exempts /api/ (the Stripe webhook is registered against app.)
+	# and /.well-known/ (Apple Pay verifies by exact host) — rules Caddy
+	# has no business duplicating.
+	reverse_proxy 127.0.0.1:8081
+}
+
+# --- second school: copy the block, change the domain and the port -----
+# www.example.com {
+# 	reverse_proxy 127.0.0.1:8082
+# }

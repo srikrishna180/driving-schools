@@ -1,0 +1,33 @@
+# Continuous SQLite replication to Cloudflare R2.
+#
+# Litestream streams the write-ahead log, so recovery is to the last few
+# seconds rather than to last night. A nightly `cp` of a live SQLite file
+# can also capture a torn write — the copy looks fine and fails to open
+# when you need it, which is the worst possible time to find out.
+#
+# R2 has no egress charge, so a restore costs nothing. That matters: a
+# backup you hesitate to download is not a backup.
+
+dbs:
+  - path: /var/lib/driving-schools/drive-academy/app.db
+    replicas:
+      - type: s3
+        bucket: driving-schools-backups
+        path: drive-academy
+        endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+        region: auto
+        # From the environment, never in this file: it is world-readable
+        # on the droplet and ends up in backups of the backups.
+        access-key-id: ${R2_ACCESS_KEY_ID}
+        secret-access-key: ${R2_SECRET_ACCESS_KEY}
+        # Keep a day of fine-grained history and a month of snapshots.
+        retention: 720h
+        snapshot-interval: 24h
+
+  # One entry per school.
+  # - path: /var/lib/driving-schools/second-school/app.db
+  #   replicas:
+  #     - type: s3
+  #       bucket: driving-schools-backups
+  #       path: second-school
+  #       ...
