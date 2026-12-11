@@ -298,6 +298,10 @@ type CalendarDay struct {
 	DayOfMonth int
 	InMonth    bool
 	Available  bool
+	// IsToday marks the cell the viewer would call today, in the school's
+	// timezone rather than the server's or the browser's. A calendar that
+	// highlights the wrong day is worse than one that highlights none.
+	IsToday bool
 }
 
 // BuildMonthGrid lays a month out as whole weeks, Monday first, flagging
@@ -310,6 +314,8 @@ func BuildMonthGrid(a Availability, monthStart string, durationMinutes int, opt 
 	lead := (DayOfWeek(first) + 6) % 7
 	cursor := AddDays(first, -lead)
 
+	today := TodayIn(opt.Timezone, opt.Now)
+
 	var days []CalendarDay
 	for len(days) < 42 {
 		days = append(days, CalendarDay{
@@ -317,6 +323,7 @@ func BuildMonthGrid(a Availability, monthStart string, durationMinutes int, opt 
 			DayOfMonth: dayOfMonth(cursor),
 			InMonth:    strings.HasPrefix(cursor, month),
 			Available:  len(StartTimesFor(a, cursor, durationMinutes, opt)) > 0,
+			IsToday:    cursor == today,
 		})
 		cursor = AddDays(cursor, 1)
 

@@ -5,12 +5,17 @@
  *
  *   npm install && npm run css
  *
- * The token block below is COPIED VERBATIM from the React booking app's
- * app/app.css, which the marketing repo also duplicates. That duplication was
- * the arrangement when three repos had to agree on a colour. Here it is one
- * file feeding one binary, and the templates are the same markup the React
- * components used, so the design is the original rather than a reinterpretation
- * of it.
+ * ONE palette, one light theme, for the brochure and the signed-in app
+ * alike. There used to be two: a #ff2c00 red for the marketing pages and a
+ * #b4530b brown for the product, which met on the booking page and clashed
+ * — a red "Book now" in the header above brown chips in the form. They are
+ * now the same token, so a re-theme is this block and nothing else.
+ *
+ * The app also used to re-theme itself under prefers-color-scheme: dark
+ * while the brochure stayed white, so staff saw a dark console and
+ * customers a light site and the two read as different products. The whole
+ * app is light. Dark mode is a design of its own, not a filter, and is
+ * worth doing deliberately or not at all.
  */
 
 @import "tailwindcss";
@@ -23,149 +28,101 @@
   --font-head: "Archivo", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-ground: #f2f4f5;
+  /* Warm neutrals. A booking page for a local business should feel like
+     paper, not like a dashboard — the greys carry a little red so they sit
+     with the accent instead of fighting it. */
+  --color-ground: #faf8f6;
   --color-surface: #ffffff;
-  --color-surface-2: #e9ecee;
-  --color-surface-3: #f7f9fa;
-  --color-line: #dce1e3;
-  --color-line-firm: #c6ced2;
+  --color-surface-2: #f4f1ed;
+  --color-surface-3: #fcfaf9;
+  --color-line: #e9e3dd;
+  --color-line-firm: #d5ccc3;
 
-  --color-ink: #14181a;
-  --color-ink-2: #59636a;
-  --color-ink-3: #8b959b;
+  --color-ink: #1b1715;
+  --color-ink-2: #5c534d;
+  --color-ink-3: #8b817a;
 
-  --color-accent: #b4530b;
-  --color-accent-ink: #8a3f08;
-  --color-accent-soft: #fbeedf;
-  --color-accent-line: #e8c79e;
+  /* Ember. Warm enough to sit beside existing orange signage, deep enough
+     to carry white text at 4.5:1.
+
+     Two values on purpose: --accent is a FILL behind white text, and
+     --accent-ink is accent-coloured TEXT on a light background, which needs
+     to be darker to stay legible. Using the fill colour as text is how the
+     old "$70.00" ended up invisible inside its own chip. */
+  --color-accent: #d14310;
+  --color-accent-ink: #a8330a;
+  --color-accent-soft: #fdf1ea;
+  --color-accent-line: #f2c9b2;
   --color-on-accent: #ffffff;
 
-  --color-good: #1f7a4d;
-  --color-good-soft: #e2f1e9;
-  --color-crit: #b3261e;
-  --color-crit-soft: #fbe7e5;
-  --color-calm: #4a6e8a;
-  --color-calm-soft: #e5edf3;
-}
+  /* Aliases, so the brochure's markup keeps working while it is one colour
+     with the rest. */
+  --color-brand: #d14310;
+  --color-brand-dark: #a8330a;
+  --color-brand-lift: #e5581f;
+  --color-brand-warm: #f0795a;
+  --color-star: #e8a317;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-ground: #0f1315;
-    --color-surface: #171c1f;
-    --color-surface-2: #1f262a;
-    --color-surface-3: #141a1d;
-    --color-line: #2a3338;
-    --color-line-firm: #3a464c;
+  /* Dark surfaces: the footer, and the few inverted panels on the
+     brochure. Warm near-blacks, not the cold slate greys these used to be —
+     a blue-grey footer under a warm page looks like a different website
+     pasted on the end. */
+  --color-deep: #1a1411;
+  --color-deep-2: #2a221e;
+  --color-deep-3: #3b302a;
+  --color-on-deep: #f2ece7;
+  --color-on-deep-2: #b4a79d;
 
-    --color-ink: #e8edef;
-    --color-ink-2: #97a3a9;
-    --color-ink-3: #6b777d;
+  --color-good: #15803d;
+  --color-good-soft: #ecfdf3;
+  --color-crit: #c2321f;
+  --color-crit-soft: #fef0ee;
+  --color-calm: #2563a8;
+  --color-calm-soft: #eff5fc;
 
-    --color-accent: #f2a03d;
-    --color-accent-ink: #ffc178;
-    --color-accent-soft: #2c2116;
-    --color-accent-line: #5a4425;
-    --color-on-accent: #21160a;
-
-    --color-good: #46b77e;
-    --color-good-soft: #17281f;
-    --color-crit: #f0736a;
-    --color-crit-soft: #2c1917;
-    --color-calm: #7fa9c9;
-    --color-calm-soft: #16222b;
-  }
+  /* Warm-tinted shadows. A neutral black shadow over warm paper reads grey
+     and dirty; these carry the same hue as the surfaces. */
+  --shadow-xs: 0 1px 2px rgba(60, 40, 30, 0.05);
+  --shadow-sm: 0 1px 3px rgba(60, 40, 30, 0.07), 0 1px 2px rgba(60, 40, 30, 0.04);
+  --shadow-md: 0 4px 12px rgba(60, 40, 30, 0.08), 0 2px 4px rgba(60, 40, 30, 0.04);
+  --shadow-lg: 0 12px 32px rgba(60, 40, 30, 0.10), 0 4px 8px rgba(60, 40, 30, 0.04);
+  --shadow-accent: 0 2px 8px rgba(209, 67, 16, 0.25);
 }
 
 html {
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 body {
   background-color: var(--color-ground);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-h1,
-h2,
-h3,
-h4 {
+h1, h2, h3, h4 {
   font-family: var(--font-head);
-  letter-spacing: -0.011em;
+  letter-spacing: -0.018em;
   text-wrap: balance;
 }
+
+/* Long-form paragraphs read better without orphans. */
+p { text-wrap: pretty; }
 
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 /* Digits that sit in columns — prices, times — should line up. */
-.tabular {
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
+.tabular { font-variant-numeric: tabular-nums; }
 
 /*
- * The public site's own palette.
- *
- * The brochure is not themed from the app's tokens: it is red on white with
- * a near-black footer, and the React components hardcoded #ff2c00 in eleven
- * places. Naming it once means a re-theme is this block.
+ * `.site` no longer re-themes anything: there is one palette. It stays as
+ * the brochure's layout hook so the templates need no edit.
  */
-@theme {
-  --color-brand: #ff2c00;
-  --color-brand-dark: #e62800;
-  --color-brand-lift: #ff4b26;
-  --color-brand-warm: #ff6b4a;
-  --color-star: #ffb400;
-}
-
-/*
- * The brochure is light-only. app.css re-themes itself from the viewer's
- * dark-mode preference, which is right for the signed-in product and wrong
- * for a marketing page whose design is white — half the page would invert
- * and the other half would not. `.site` pins the surfaces it uses.
- */
-.site {
-  color-scheme: light;
-  background-color: #ffffff;
-
-  /* The app's tokens re-theme themselves from the viewer's dark-mode
-     preference, which is right for the signed-in product. A booking form
-     rendered inside this white brochure must not: half the page would
-     invert and the other half would not. Pinned to the light values. */
-  --color-ground: #f2f4f5;
-  --color-surface: #ffffff;
-  --color-surface-2: #e9ecee;
-  --color-surface-3: #f7f9fa;
-  --color-line: #dce1e3;
-  --color-line-firm: #c6ced2;
-  --color-ink: #14181a;
-  --color-ink-2: #59636a;
-  --color-ink-3: #8b959b;
-  --color-accent: #b4530b;
-  --color-accent-ink: #8a3f08;
-  --color-accent-soft: #fbeedf;
-  --color-accent-line: #e8c79e;
-  --color-on-accent: #ffffff;
-  --color-good: #1f7a4d;
-  --color-good-soft: #e2f1e9;
-  --color-crit: #b3261e;
-  --color-crit-soft: #fbe7e5;
-  --color-calm: #4a6e8a;
-  --color-calm-soft: #e5edf3;
-}
-
+.site { background-color: var(--color-surface); }
 
 /*
  * The signed-in app's components.
@@ -177,13 +134,16 @@ h4 {
  */
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-surface;
+    @apply rounded-2xl border border-line bg-surface shadow-xs;
+  }
+  .card-lift {
+    @apply shadow-md;
   }
   .card-head {
     @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-[18px] py-3.5;
   }
   .card-title {
-    @apply text-sm font-semibold;
+    @apply font-head text-[15px] font-semibold tracking-[-0.01em];
   }
   .card-body {
     @apply p-[18px];
@@ -200,28 +160,37 @@ h4 {
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-accent bg-accent px-3 py-1.5 text-[13px] font-semibold text-on-accent disabled:opacity-50 hover:brightness-110;
+    @apply inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-accent bg-accent px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-xs disabled:cursor-not-allowed disabled:opacity-45 hover:bg-accent-ink hover:border-accent-ink;
   }
   .btn-quiet {
-    @apply border-line bg-surface font-medium text-ink-2 hover:border-line-firm hover:text-ink;
+    @apply border-line bg-surface font-medium text-ink-2 shadow-none hover:border-line-firm hover:bg-surface-2 hover:text-ink;
   }
   .btn-danger {
-    @apply border-line bg-surface font-medium text-crit hover:border-crit;
+    @apply border-line bg-surface font-medium text-crit shadow-none hover:border-crit hover:bg-crit-soft;
   }
+  /* A full-width button is the norm on a phone; this saves repeating it. */
+  .btn-wide { @apply w-full; }
 
   .input, .time-input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3;
+    @apply w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base text-ink shadow-xs placeholder:text-ink-3 sm:text-sm;
+    min-height: 42px;
   }
+  .input:focus, .time-input:focus {
+    @apply border-accent outline-none;
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+  .input:disabled { @apply cursor-not-allowed bg-surface-2 text-ink-3; }
   .label {
-    @apply mb-1 block text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-3;
+    @apply mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3;
   }
   .field {
     @apply grid gap-1.5;
   }
 
   .pill {
-    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-0.5 text-[11.5px] font-semibold text-ink-2;
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-1 text-[11.5px] font-semibold text-ink-2;
   }
+  .pill-accent { @apply bg-accent-soft text-accent-ink; }
   .pill-good {
     @apply bg-good-soft text-good;
   }
@@ -243,11 +212,17 @@ h4 {
   }
 
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-line-firm bg-surface px-3 py-1.5 text-[13px] text-ink no-underline;
+    @apply inline-flex min-h-[40px] items-center gap-2 rounded-full border border-line-firm bg-surface px-4 py-2 text-[13.5px] font-medium text-ink no-underline shadow-xs hover:border-accent hover:bg-accent-soft hover:text-accent-ink;
   }
   .chip-on {
-    @apply border-accent bg-accent text-on-accent;
+    @apply border-accent bg-accent font-semibold text-on-accent hover:border-accent-ink hover:bg-accent-ink hover:text-on-accent;
+    box-shadow: var(--shadow-accent);
   }
+  /* Secondary text inside a chip — a price beside a duration. It has to
+     invert with the chip, or it vanishes when the chip is selected, which
+     is exactly what "1 hour lesson $70.00" used to do. */
+  .chip-note { @apply text-ink-3; }
+  .chip-on .chip-note { @apply text-on-accent/75; }
 
   .muted {
     @apply text-[13px] text-ink-2;
@@ -280,28 +255,55 @@ h4 {
   .cols-3     { @apply grid gap-4 md:grid-cols-3; }
 
   /* The month grid. */
-  .month      { @apply mb-3 flex items-center gap-2; }
+  .month      { @apply mb-3.5 flex items-center gap-2; }
+  .month-name { @apply font-head text-[17px] font-semibold tracking-[-0.015em]; }
   /* NOT ".grid": that is Tailwind's own utility, and defining it here
      meant every `class="grid gap-6"` in the app silently inherited a
      seven-column calendar layout. Component classes must not take a
      utility's name. */
   .month-grid { @apply grid grid-cols-7 gap-1; }
-  .dow        { @apply pb-1 text-center text-[11px] text-ink-3; }
+  .dow        { @apply pb-2 text-center text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3; }
+  /* A fixed height rather than aspect-square: a square sized from the
+     column width shrank below the 44px touch target on a phone, and left
+     gaps between the cell and its column on a wide screen. */
   .day, .day-off {
-    @apply grid aspect-square place-items-center rounded-lg border border-transparent text-[13px] no-underline;
+    @apply grid h-11 w-full place-items-center rounded-[10px] border text-[13.5px] font-medium no-underline;
   }
-  .day        { @apply border-accent-soft bg-accent-soft text-ink hover:border-accent; }
-  .day-on     { @apply border-accent bg-accent text-on-accent; }
-  .day-off    { @apply text-ink-3; }
+  /* A bookable day is a real, raised target: white, firm edge, full-strength
+     numeral. The old pale-peach fill made every day look the same whether it
+     was open, past or closed, so the grid read as decoration. */
+  .day {
+    @apply border-line-firm bg-surface text-ink shadow-xs hover:-translate-y-px hover:border-accent hover:bg-accent-soft hover:text-accent-ink hover:shadow-sm;
+  }
+  .day-on {
+    @apply border-accent bg-accent font-semibold text-on-accent hover:bg-accent-ink hover:text-on-accent;
+    box-shadow: var(--shadow-accent);
+  }
+  /* Closed or past: present for alignment, plainly not clickable. */
+  .day-off { @apply border-transparent bg-transparent font-normal text-ink-3/55; }
+  /* Today gets a mark even when it is not the selection. */
+  .day-today { @apply relative; }
+  .day-today::after {
+    content: "";
+    @apply absolute bottom-[5px] h-[3px] w-[3px] rounded-full bg-accent;
+  }
+  .day-on.day-today::after { @apply bg-on-accent; }
   .step {
-    @apply grid h-[30px] w-[30px] place-items-center rounded-lg border border-line text-ink no-underline hover:border-accent;
+    @apply grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface text-ink no-underline shadow-xs hover:border-accent hover:bg-accent-soft hover:text-accent-ink;
   }
+  .step-off { @apply pointer-events-none opacity-35 shadow-none; }
 
   /* The slot list. */
-  .times      { @apply mt-2.5 grid gap-1.5; }
+  /* Two columns from 380px up. Fifteen full-width rows is a scroll, and a
+     time is a short string — one per line wastes the panel and buries the
+     afternoon below the fold. */
+  .times      { @apply mt-3 grid grid-cols-2 gap-2; }
   .time {
-    @apply block rounded-lg border border-line-firm bg-surface px-3 py-2.5 text-center text-[13px] text-ink no-underline hover:border-accent hover:text-accent-ink;
+    @apply block min-h-[44px] rounded-[10px] border border-line-firm bg-surface px-3 py-2.5 text-center text-[13.5px] font-medium tabular-nums text-ink no-underline shadow-xs hover:-translate-y-px hover:border-accent hover:bg-accent-soft hover:text-accent-ink hover:shadow-sm;
   }
+  .slot-head  { @apply flex items-baseline justify-between gap-3; }
+  .slot-day   { @apply font-head text-[15px] font-semibold tracking-[-0.01em]; }
+  .slot-count { @apply text-[12.5px] text-ink-3; }
 
   .nav        { @apply flex gap-1 px-5 pb-3; }
   .nav a      { @apply rounded-lg px-2.5 py-1.5 text-[13px] text-ink-2 no-underline hover:text-ink; }
@@ -418,4 +420,27 @@ h4 {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@layer components {
+  /* Page furniture shared by the brochure and the signed-in app. */
+  .page-title { @apply font-head text-[26px] font-bold tracking-[-0.025em] sm:text-[30px]; }
+  .page-sub   { @apply text-[15px] text-ink-2; }
+
+  /* The booking grid. The slot panel is the thing being chosen from, so it
+     gets equal weight rather than the 1fr afterthought it had. */
+  .cols-book  { @apply grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start; }
+  .slot-panel { @apply lg:sticky lg:top-4; }
+
+  .slot-empty { @apply grid justify-items-center gap-1.5 px-4 py-10 text-center; }
+  .slot-empty svg { @apply mb-1 h-7 w-7 text-ink-3/70; }
+  .slot-empty-title { @apply font-head text-[15px] font-semibold; }
+
+  /* A quiet key for the calendar, so "faded" is explained rather than
+     guessed at. */
+  .legend { @apply mt-3 flex items-center gap-2 text-[11.5px] text-ink-3; }
+  .legend-key {
+    @apply inline-block h-3 w-3 shrink-0 rounded-[4px] border border-line-firm bg-surface;
+  }
+  .legend-sep { @apply inline-block h-3 w-px bg-line; }
 }

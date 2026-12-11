@@ -103,7 +103,39 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	s.loginLimiter.reset(email)
 
-	hx.SeeOther(w, r, returnTo)
+	hx.SeeOther(w, r, s.afterLogin(userID, returnTo))
+}
+
+// afterLogin picks the page to land on.
+//
+// An explicit returnTo wins: somebody who clicked "sign in" from a booking
+// page meant to go back to it. With none, the destination depends on who
+// they are — staff want today's lessons, a learner wants their bookings,
+// and neither wants the marketing homepage they just came from.
+//
+// This used to lean on "/" routing by role, which it never did: handleHome
+// was written for the job but never registered, so "/" served the brochure
+// and every sign-in ended there.
+func (s *Server) afterLogin(userID, returnTo string) string {
+	if returnTo != "" {
+		return returnTo
+	}
+	return s.homeFor(userID)
+}
+
+// homeFor is the signed-in landing page for one user.
+//
+// Deactivated staff are excluded deliberately: a removed instructor sent to
+// /dashboard is bounced to /login, and signing in sends them to / again —
+// the redirect loop this app has hit before.
+func (s *Server) homeFor(userID string) string {
+	var staff int
+	s.db.QueryRow(`SELECT count(*) FROM instructors
+	               WHERE user_id = ? AND deactivated_at IS NULL`, userID).Scan(&staff)
+	if staff > 0 {
+		return "/dashboard"
+	}
+	return "/my-bookings"
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -118,11 +150,11 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 //
 // An open redirect here is a phishing primitive: a link that logs someone in
 // and then lands them on a lookalike site carries this app's credibility.
+// An empty result means "nowhere in particular was asked for", which lets
+// the caller choose by role rather than guessing a page that suits nobody.
 func safeReturnTo(v string) string {
 	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") {
-		// "/" rather than a fixed page: home routes by role, so a learner
-		// lands on their bookings and staff on the dashboard.
-		return "/"
+		return ""
 	}
 	return v
 }

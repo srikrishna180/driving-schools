@@ -303,30 +303,6 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-// handleHome sends each person where they belong.
-//
-// Anything asking "is this user staff?" must exclude deactivated rows. An
-// earlier version did not, so a removed instructor was sent to /dashboard,
-// bounced to /login, and signing in returned them to / — a redirect loop
-// with no way out.
-func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
-	user, err := s.sessions.FromRequest(r)
-	if err != nil {
-		http.Redirect(w, r, "/book", http.StatusFound)
-		return
-	}
-
-	var staff int
-	s.db.QueryRow(`SELECT count(*) FROM instructors
-	               WHERE user_id = ? AND deactivated_at IS NULL`, user.ID).Scan(&staff)
-
-	if staff > 0 {
-		http.Redirect(w, r, "/dashboard", http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, "/my-bookings", http.StatusFound)
-}
-
 // feeNote describes what a cancellation cost, for the audit line.
 func feeNote(fee float64) string {
 	if fee <= 0 {

@@ -189,8 +189,9 @@ func TestReturnToCannotLeaveTheSite(t *testing.T) {
 	} {
 		got := safeReturnTo(hostile)
 		// The property, not a particular landing page: whatever it returns
-		// must be a path on this site.
-		if !strings.HasPrefix(got, "/") || strings.HasPrefix(got, "//") {
+		// is either empty — "nowhere was asked for", and the caller picks
+		// by role — or a path on this site. Never an absolute URL.
+		if got != "" && (!strings.HasPrefix(got, "/") || strings.HasPrefix(got, "//")) {
 			t.Errorf("safeReturnTo(%q) = %q, which leaves the site", hostile, got)
 		}
 		if strings.Contains(got, "evil.test") {
@@ -199,6 +200,12 @@ func TestReturnToCannotLeaveTheSite(t *testing.T) {
 	}
 	if got := safeReturnTo("/bookings?q=jordan"); got != "/bookings?q=jordan" {
 		t.Errorf("an internal path was rewritten to %q", got)
+	}
+	// Nothing asked for means nothing asked for, so the caller can route by
+	// role. Returning "/" here is what sent every signing-in instructor to
+	// the marketing homepage.
+	if got := safeReturnTo(""); got != "" {
+		t.Errorf("safeReturnTo(\"\") = %q, want empty so the caller routes by role", got)
 	}
 }
 
@@ -471,6 +478,49 @@ func TestAHostileCalendarAddressIsRefusedAtTheHandler(t *testing.T) {
 
 		if !strings.Contains(w.Body.String(), "Couldn&#39;t read that calendar") {
 			t.Errorf("%s was not refused:\n%s", feed, w.Body.String()[:200])
+		}
+	}
+}
+
+// Signing in has to land each person on their own part of the app. The
+// first version of this shipped broken: safeReturnTo defaulted to "/" on
+// the theory that "/" routed by role, but "/" served the marketing
+// homepage and the handler that did route by role was never registered.
+// So every instructor who signed in was shown the brochure.
+func TestSigningInLandsOnTheRightPage(t *testing.T) {
+	s, _ := testServer(t)
+
+	var staffUser string
+	err := s.db.QueryRow(`SELECT user_id FROM instructors
+	                      WHERE deactivated_at IS NULL AND user_id IS NOT NULL
+	                      LIMIT 1`).Scan(&staffUser)
+	if err != nil {
+		t.Skipf("no active staff in the fixture: %v", err)
+	}
+
+	if got := s.homeFor(staffUser); got != "/dashboard" {
+		t.Errorf("staff land on %q, want /dashboard", got)
+	}
+
+	// Somebody with no instructor row at all is a customer.
+	if got := s.homeFor("not-a-member-of-staff"); got != "/my-bookings" {
+		t.Errorf("a customer lands on %q, want /my-bookings", got)
+	}
+
+	// An explicit destination still wins — clicking "sign in" from a
+	// booking page should come back to it.
+	if got := s.afterLogin(staffUser, "/book?instructor=x"); got != "/book?instructor=x" {
+		t.Errorf("an explicit returnTo was overridden with %q", got)
+	}
+
+	// And a deactivated instructor must not be sent to /dashboard, which
+	// bounces them to /login and loops.
+	var gone string
+	if err := s.db.QueryRow(`SELECT user_id FROM instructors
+	                         WHERE deactivated_at IS NOT NULL AND user_id IS NOT NULL
+	                         LIMIT 1`).Scan(&gone); err == nil {
+		if got := s.homeFor(gone); got == "/dashboard" {
+			t.Error("a removed instructor was sent to /dashboard, which loops back to /login")
 		}
 	}
 }
