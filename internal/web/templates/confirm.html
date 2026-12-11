@@ -28,9 +28,14 @@
   {{end}}
 {{end}}
 
+{{/* The gearbox has to ride along on the POST as well as the GET. It
+     was on the link in and shown in the summary above, but not on this
+     form, so a learner saw "Automatic" on the page and the booking was
+     stored with nothing — and the instructor found out which car to
+     bring by asking. */}}
 <form class="card stack" method="post"
-      action="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}"
-      hx-post="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}"
+      action="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
+      hx-post="/book/confirm?instructor={{.InstructorID}}&minutes={{.Minutes}}&start={{.Start}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
       hx-target="#checkout" hx-swap="innerHTML">
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 

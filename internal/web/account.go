@@ -288,6 +288,8 @@ func (s *Server) handleCancelOwnBooking(w http.ResponseWriter, r *http.Request) 
 		"Cancelled "+domain.FormatDateTime(cancelledStart)+feeNote(out.FeeAmount),
 		"booking", bookingID, s.now())
 
+	s.afterCancellation(r.Context(), bookingID, out)
+
 	// Rebuilt after the cancellation so the balance and the lists are the
 	// ones that now exist, not the ones from before.
 	view, _ = s.buildAccountView(r, "bookings")

@@ -142,7 +142,10 @@ func TestNoLinkOnThePageDropsTheChoice(t *testing.T) {
 
 	var checked int
 	for _, href := range hrefs(page) {
-		if !strings.HasPrefix(href, "/book?") {
+		// Links that already carry booking state — an instructor, a
+		// length, a month, a slot. A bare "/book" in the navbar is a
+		// fresh start and is meant to carry nothing.
+		if !strings.HasPrefix(href, "/book") || !strings.Contains(href, "?") {
 			continue
 		}
 		checked++
@@ -153,6 +156,61 @@ func TestNoLinkOnThePageDropsTheChoice(t *testing.T) {
 	if checked == 0 {
 		t.Fatal("found no booking links to check; the test is not testing anything")
 	}
+}
+
+// The confirm page is the other half of the journey, and the first
+// version of this feature got it wrong: the gearbox arrived on the link,
+// was shown in the summary, and was then left off the form. A learner
+// read "Automatic" on screen and the booking was stored with nothing, so
+// the instructor found out which car to bring by asking.
+//
+// Checks the form the page actually submits, not just the links into it.
+func TestTheConfirmPageSubmitsTheChoiceItDisplays(t *testing.T) {
+	s, h := testServer(t)
+	id := teach(t, s, "Olive Owner", "automatic")
+
+	page := body(t, h, "/book/confirm?instructor="+id+
+		"&minutes=60&start=2097-03-05T10:00&transmission=automatic")
+
+	if !strings.Contains(page, "Automatic") {
+		t.Fatal("the confirm page did not show the chosen transmission")
+	}
+	var forms int
+	for _, action := range formActions(page) {
+		if !strings.Contains(action, "/book/confirm") {
+			continue
+		}
+		forms++
+		if !strings.Contains(action, "transmission=automatic") {
+			t.Errorf("the confirm form posts to %q, dropping the transmission "+
+				"the page just showed", action)
+		}
+	}
+	if forms == 0 {
+		t.Fatal("found no confirm form to check")
+	}
+}
+
+// formActions pulls every form action and hx-post out of rendered HTML.
+func formActions(page string) []string {
+	var out []string
+	for _, attr := range []string{`action="`, `hx-post="`} {
+		rest := page
+		for {
+			i := strings.Index(rest, attr)
+			if i < 0 {
+				break
+			}
+			rest = rest[i+len(attr):]
+			j := strings.Index(rest, `"`)
+			if j < 0 {
+				break
+			}
+			out = append(out, rest[:j])
+			rest = rest[j:]
+		}
+	}
+	return out
 }
 
 // hrefs pulls every href out of rendered HTML.

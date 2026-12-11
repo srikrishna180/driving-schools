@@ -267,3 +267,27 @@ func Reminder(b Booking, bookingWord, instructor, when string) Message {
 		Body:    body.String(),
 	}
 }
+
+// SlotOpened tells somebody on the waiting list that a day they wanted
+// has freed up.
+//
+// Deliberately vague about which time: by the moment they read this,
+// somebody else may have taken it, and naming a time they then cannot
+// have is worse than sending them to look. The link is the useful part.
+func SlotOpened(to, clientName, schoolName, bookingWord, dateLabel, bookURL string) Message {
+	var body strings.Builder
+	fmt.Fprintf(&body, "Hi %s,\n\n", firstName(clientName))
+	fmt.Fprintf(&body, "A %s has come free on %s, which you asked to hear about.\n",
+		bookingWord, dateLabel)
+	if bookURL != "" {
+		fmt.Fprintf(&body, "\nBook it here:\n%s\n", bookURL)
+	}
+	body.WriteString("\nFirst to book gets it, so it may go quickly.\n")
+	fmt.Fprintf(&body, "\n%s\n", schoolName)
+
+	return Message{
+		To:      to,
+		Subject: fmt.Sprintf("A %s has come free on %s", bookingWord, dateLabel),
+		Body:    body.String(),
+	}
+}

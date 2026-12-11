@@ -828,6 +828,7 @@ func (s *Server) handleAPICancelMine(w http.ResponseWriter, r *http.Request) {
 		apiFail(w, http.StatusConflict, err.Error())
 		return
 	}
+	s.afterCancellation(r.Context(), r.PathValue("id"), out)
 	writeJSON(w, http.StatusOK, map[string]float64{
 		"credited": out.Credited, "fee": out.FeeAmount, "balance": out.NewBalance,
 	})
@@ -989,11 +990,17 @@ func (s *Server) handleAPIStaffAction(w http.ResponseWriter, r *http.Request) {
 			                   WHERE id = ? AND tenant_id = ?`, bookingID, st.TenantID)
 			return e
 		case "no_show":
-			_, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		case "cancel_school":
-			_, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz,
+			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz,
 				s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		default:
 			return errors.New("unknown action")

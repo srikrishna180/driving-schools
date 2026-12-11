@@ -121,25 +121,37 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 		err = s.completeBooking(st, bookingID)
 	case "no_show":
 		err = s.guard(st, bookingID, func() error {
-			_, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		})
 	case "cancel_school":
 		err = s.guard(st, bookingID, func() error {
-			_, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz, s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		})
 	case "cancel_unreachable":
 		err = s.guard(st, bookingID, func() error {
 			// The ordinary school-cancellation path, with a reason, so the
 			// email says *why* rather than only that it happened.
-			_, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st),
+			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st),
 				"we can't get to that address", s.now(), tz, s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		})
 	case "cancel_client":
 		err = s.guard(st, bookingID, func() error {
-			_, e := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			if e == nil {
+				s.afterCancellation(r.Context(), bookingID, out)
+			}
 			return e
 		})
 	default:
