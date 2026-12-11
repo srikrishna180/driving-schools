@@ -168,13 +168,23 @@ p { text-wrap: pretty; }
   .btn-danger {
     @apply border-line bg-surface font-medium text-crit shadow-none hover:border-crit hover:bg-crit-soft;
   }
-  /* A full-width button is the norm on a phone; this saves repeating it. */
-  .btn-wide { @apply w-full; }
+  /* Inside a .stack (a grid), a button stretches to the column — which on
+     a 1280px form is a 1000px-wide "Save". Buttons size to their label and
+     opt in to full width where that is wanted, which on a phone is most
+     places. */
+  .btn { justify-self: start; }
+  .btn-wide { @apply w-full; justify-self: stretch; }
 
   .input, .time-input {
     @apply w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base text-ink shadow-xs placeholder:text-ink-3 sm:text-sm;
     min-height: 42px;
   }
+  /* A time or a slot length is a few characters wide. Sharing .input's
+     w-full made every field on the working-week screen span the whole row,
+     so seven days became a wall of full-width boxes that scrolled for
+     pages. They size to their content from sm up, and stay comfortable to
+     tap on a phone. */
+  .time-input { @apply w-full sm:w-auto sm:min-w-[7.5rem]; }
   .input:focus, .time-input:focus {
     @apply border-accent outline-none;
     box-shadow: 0 0 0 3px var(--color-accent-soft);
@@ -248,7 +258,28 @@ p { text-wrap: pretty; }
   .actions    { @apply flex flex-wrap gap-2; }
   .pair       { @apply flex gap-2; }
   .chips      { @apply flex flex-wrap gap-2; }
-  .day-row    { @apply flex-wrap items-center; }
+  /* One day of the working week.
+     Phone: a stack, with from/to paired on one line.
+     sm and up: a single row — day, hours, slot length, break. */
+  .day-row {
+    @apply grid gap-x-3 gap-y-2 py-3.5;
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 640px) {
+    .day-row {
+      @apply items-center;
+      grid-template-columns: minmax(8.5rem, max-content) max-content max-content max-content auto;
+    }
+  }
+  .day-name  { @apply flex items-center gap-2 text-[13.5px] font-semibold; }
+  .day-times { @apply flex items-center gap-2; }
+  .day-break { @apply flex flex-wrap items-center gap-2; }
+  .day-sep   { @apply text-[12.5px] text-ink-3; }
+  /* Checkboxes at a size a thumb can hit, in the brand colour. */
+  .tick {
+    @apply h-[18px] w-[18px] shrink-0 cursor-pointer rounded-[5px] border-line-firm;
+    accent-color: var(--color-accent);
+  }
   .dim        { @apply opacity-35; }
 
   .cols       { @apply grid gap-4 md:grid-cols-[1.4fr_1fr]; }
@@ -425,6 +456,10 @@ p { text-wrap: pretty; }
 @layer components {
   /* Page furniture shared by the brochure and the signed-in app. */
   .page-title { @apply font-head text-[26px] font-bold tracking-[-0.025em] sm:text-[30px]; }
+  /* A heading inside a card or a section of a page, a clear step below the
+     page title. Bare <h2> inherited only the font and sat at the same
+     weight as body copy, so pages read as one flat list. */
+  .section-title { @apply font-head text-[17px] font-semibold tracking-[-0.015em]; }
   .page-sub   { @apply text-[15px] text-ink-2; }
 
   /* The booking grid. The slot panel is the thing being chosen from, so it

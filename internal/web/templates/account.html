@@ -13,7 +13,7 @@
     <a href="/my-credit">See where it came from</a>.</p>
   {{end}}
 
-  <h1>Your lessons</h1>
+  <h1 class="page-title">Your lessons</h1>
 
   {{if not .Upcoming}}
     <p class="muted">Nothing booked.
@@ -43,7 +43,7 @@
   {{end}}
 
   {{if .Past}}
-  <h2>Past</h2>
+  <h2 class="section-title">Past</h2>
   <div class="card rows">
     {{range .Past}}
     <div class="row">
@@ -60,7 +60,7 @@
 
 {{define "my-account"}}
 <section class="narrow stack">
-  <h1>Your details</h1>
+  <h1 class="page-title">Your details</h1>
 
   <div class="card stack-sm">
     <div class="row"><span class="grow">Name</span><span>{{.Customer.Name}}</span></div>

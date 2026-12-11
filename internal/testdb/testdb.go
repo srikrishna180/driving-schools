@@ -1,6 +1,7 @@
 // Package testdb gives each test package its own database.
 //
-// It builds one from the schema and fixture committed beside this file.
+// It builds one by running the app's own migrations and then loading the
+// fixture committed beside this file.
 // That is deliberate: the suite used to run only against a copy of the real
 // app database, named by PORT_TEST_DB, and SKIPPED every database-backed
 // test when that was unset. CI has no such copy and never will — it holds
@@ -26,10 +27,9 @@ import (
 	"testing"
 
 	_ "modernc.org/sqlite"
-)
 
-//go:embed schema.sql
-var schemaSQL string
+	"github.com/srikrishna180/driving-schools/internal/schema"
+)
 
 //go:embed seed.sql
 var seedSQL string
@@ -64,21 +64,21 @@ func build(t *testing.T, path string) {
 	}
 	defer db.Close()
 
+	// The same migrations the real app runs on boot, so a test can never
+	// pass against a schema production does not have.
+	if err := schema.Apply(db); err != nil {
+		t.Fatalf("building the test schema: %v", err)
+	}
+
 	// Foreign keys off while loading: the fixture inserts in a readable
 	// order rather than a topological one, and every reference it makes is
 	// satisfied by the time the file is handed over.
 	if _, err := db.Exec("PRAGMA foreign_keys = OFF"); err != nil {
 		t.Fatalf("test database pragma: %v", err)
 	}
-	for _, step := range []struct {
-		what string
-		sql  string
-	}{{"schema", schemaSQL}, {"fixture", seedSQL}} {
-		if _, err := db.Exec(step.sql); err != nil {
-			t.Fatalf("loading the test %s: %v", step.what, err)
-		}
+	if _, err := db.Exec(seedSQL); err != nil {
+		t.Fatalf("loading the test fixture: %v", err)
 	}
-	return
 }
 
 func copyFile(from, to string) error {

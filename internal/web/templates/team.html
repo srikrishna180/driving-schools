@@ -1,6 +1,6 @@
 {{define "team"}}
 <section class="stack">
-  <h1>Team</h1>
+  <h1 class="page-title">Team</h1>
 
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
@@ -18,7 +18,7 @@
   </div>
 
   {{if .Pending}}
-  <h2>Invited, not yet joined</h2>
+  <h2 class="section-title">Invited, not yet joined</h2>
   <div class="card rows">
     {{range .Pending}}
     <div class="row">
@@ -30,7 +30,7 @@
   {{end}}
 
   <div class="card stack">
-    <h2>Invite somebody</h2>
+    <h2 class="section-title">Invite somebody</h2>
     <p class="muted">They'll get a link that works once and expires in a week. It only
       works for the address you enter here.</p>
     <form class="stack-sm" method="post" action="/team"
@@ -48,7 +48,7 @@
 
 {{define "accept"}}
 <section class="narrow stack">
-  <h1>Join {{.SchoolName}}</h1>
+  <h1 class="page-title">Join {{.SchoolName}}</h1>
 
   {{if .Error}}
     <div class="note note-bad" role="alert">{{.Error}}</div>

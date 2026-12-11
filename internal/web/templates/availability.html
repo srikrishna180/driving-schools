@@ -11,7 +11,7 @@
   */}}
   {{if .Clashes}}
   <div class="card stack note-warn">
-    <h2>These lessons are already booked</h2>
+    <h2 class="section-title">These lessons are already booked</h2>
     <p class="muted">Time off doesn't cancel anything on its own. Choose what happens.</p>
     <div class="rows">
       {{range .Clashes}}
@@ -42,32 +42,44 @@
   </div>
   {{end}}
 
-  <h1>Working week</h1>
+  <h1 class="page-title">Working week</h1>
   <form class="card stack" method="post" action="/availability"
         hx-post="/availability" hx-target="#main">
     <input type="hidden" name="intent" value="save_week">
     <div class="rows">
       {{range .Week}}
       <div class="row day-row">
-        <label class="grow">
-          <input type="checkbox" name="working-{{.DayOfWeek}}" {{if .Working}}checked{{end}}>
+        <label class="day-name">
+          <input class="tick" type="checkbox" name="working-{{.DayOfWeek}}" {{if .Working}}checked{{end}}>
           {{.Name}}
         </label>
-        <span class="muted">from</span>
-        <input class="time-input" type="time" name="start-{{.DayOfWeek}}" value="{{.StartTime}}">
-        <span class="muted">to</span>
-        <input class="time-input" type="time" name="end-{{.DayOfWeek}}" value="{{.EndTime}}">
-        <select class="time-input" name="slot-{{.DayOfWeek}}" aria-label="Slot length">
+
+        <span class="day-times">
+          <input class="time-input" type="time" name="start-{{.DayOfWeek}}" value="{{.StartTime}}"
+                 aria-label="{{.Name}} starts at">
+          <span class="day-sep">to</span>
+          <input class="time-input" type="time" name="end-{{.DayOfWeek}}" value="{{.EndTime}}"
+                 aria-label="{{.Name}} finishes at">
+        </span>
+
+        <select class="time-input" name="slot-{{.DayOfWeek}}" aria-label="{{.Name}} slot length">
           {{$slot := .SlotMinutes}}
           {{range $.SlotLengths}}
           <option value="{{.}}" {{if eq . $slot}}selected{{end}}>{{.}} min</option>
           {{end}}
         </select>
-        <label class="muted">
-          <input type="checkbox" name="break-{{.DayOfWeek}}" {{if .HasBreak}}checked{{end}}> break
-        </label>
-        <input class="time-input" type="time" name="break-start-{{.DayOfWeek}}" value="{{.BreakStart}}">
-        <input class="time-input" type="time" name="break-end-{{.DayOfWeek}}" value="{{.BreakEnd}}">
+
+        <span class="day-break">
+          <label class="day-name font-normal text-ink-2">
+            <input class="tick" type="checkbox" name="break-{{.DayOfWeek}}" {{if .HasBreak}}checked{{end}}>
+            break
+          </label>
+          <input class="time-input" type="time" name="break-start-{{.DayOfWeek}}" value="{{.BreakStart}}"
+                 aria-label="{{.Name}} break starts at">
+          <span class="day-sep">to</span>
+          <input class="time-input" type="time" name="break-end-{{.DayOfWeek}}" value="{{.BreakEnd}}"
+                 aria-label="{{.Name}} break ends at">
+        </span>
       </div>
       {{end}}
     </div>
@@ -78,7 +90,7 @@
 
   <div class="cols">
     <div class="card stack">
-      <h2>Time off</h2>
+      <h2 class="section-title">Time off</h2>
       <form class="stack-sm" method="post" action="/availability"
             hx-post="/availability" hx-target="#main">
         <input type="hidden" name="intent" value="add_time_off">
@@ -115,7 +127,7 @@
     </div>
 
     <div class="card stack">
-      <h2>Extra hours</h2>
+      <h2 class="section-title">Extra hours</h2>
       <p class="muted">Opens up time the working week doesn't cover — a one-off Sunday,
         or a late finish. Time off still wins over it.</p>
       <form class="stack-sm" method="post" action="/availability"
@@ -153,7 +165,7 @@
   </div>
 
   <div class="card stack">
-    <h2>Block time from your own calendar</h2>
+    <h2 class="section-title">Block time from your own calendar</h2>
     {{if .ConnectedURL}}
       <p class="muted">Connected. {{.BusyCount}} busy {{plural .BusyCount "period" "periods"}}
         are blocking bookings.
@@ -201,7 +213,7 @@
   </div>
 
   <div class="card stack">
-    <h2>Put these bookings in your calendar</h2>
+    <h2 class="section-title">Put these bookings in your calendar</h2>
     <p class="muted">Subscribe to this address in Google, Apple or Outlook.
       <strong>Keep it private</strong> — anyone with it can see this schedule.</p>
     <input class="input" type="text" readonly value="{{.FeedURL}}"

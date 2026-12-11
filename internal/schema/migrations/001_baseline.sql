@@ -1,9 +1,19 @@
-CREATE TABLE "__drizzle_migrations" (
+-- 001: the schema as it stood when migrations were introduced.
+--
+-- Everything is IF NOT EXISTS, so this is a no-op against the live database
+-- (which already has all of it) and creates the world from nothing on a
+-- fresh one — a test, or a new customer's clone.
+--
+-- Taken from the running database rather than written by hand, so the
+-- baseline is what production actually has and not what anyone remembers
+-- it having.
+
+CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (
 				id SERIAL PRIMARY KEY,
 				hash text NOT NULL,
 				created_at numeric
 			);
-CREATE TABLE `account_credits` (
+CREATE TABLE IF NOT EXISTS `account_credits` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`client_id` text NOT NULL,
@@ -17,7 +27,7 @@ CREATE TABLE `account_credits` (
 	FOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`source_booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `bookings` (
+CREATE TABLE IF NOT EXISTS `bookings` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -32,7 +42,7 @@ CREATE TABLE `bookings` (
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `cancellation_policy` (
+CREATE TABLE IF NOT EXISTS `cancellation_policy` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`notice_hours` integer DEFAULT 24 NOT NULL,
@@ -45,7 +55,7 @@ CREATE TABLE `cancellation_policy` (
 	`updated_at` text DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `cancellations` (
+CREATE TABLE IF NOT EXISTS `cancellations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`booking_id` text NOT NULL,
 	`cancelled_by` text NOT NULL,
@@ -56,7 +66,7 @@ CREATE TABLE `cancellations` (
 	`policy_version` integer NOT NULL, `reason` text,
 	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `clients` (
+CREATE TABLE IF NOT EXISTS `clients` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`name` text NOT NULL,
@@ -65,7 +75,7 @@ CREATE TABLE `clients` (
 	`created_at` text DEFAULT CURRENT_TIMESTAMP, `user_id` text, `address` text,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `instructors` (
+CREATE TABLE IF NOT EXISTS `instructors` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`name` text NOT NULL,
@@ -74,14 +84,14 @@ CREATE TABLE `instructors` (
 	`created_at` text DEFAULT CURRENT_TIMESTAMP, `user_id` text NOT NULL, `hourly_rate` real DEFAULT 60 NOT NULL, `takes_bookings` integer DEFAULT true NOT NULL, `deactivated_at` text,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `tenants` (
+CREATE TABLE IF NOT EXISTS `tenants` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`slug` text NOT NULL,
 	`created_at` text DEFAULT CURRENT_TIMESTAMP
 , `timezone` text DEFAULT 'Australia/Brisbane' NOT NULL);
-CREATE UNIQUE INDEX `tenants_slug_unique` ON `tenants` (`slug`);
-CREATE TABLE `account` (
+CREATE UNIQUE INDEX IF NOT EXISTS `tenants_slug_unique` ON `tenants` (`slug`);
+CREATE TABLE IF NOT EXISTS `account` (
 	`id` text PRIMARY KEY NOT NULL,
 	`account_id` text NOT NULL,
 	`provider_id` text NOT NULL,
@@ -97,8 +107,8 @@ CREATE TABLE `account` (
 	`updated_at` integer NOT NULL, `issuer` text DEFAULT 'local:credential' NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
-CREATE INDEX `account_userId_idx` ON `account` (`user_id`);
-CREATE TABLE `session` (
+CREATE INDEX IF NOT EXISTS `account_userId_idx` ON `account` (`user_id`);
+CREATE TABLE IF NOT EXISTS `session` (
 	`id` text PRIMARY KEY NOT NULL,
 	`expires_at` integer NOT NULL,
 	`token` text NOT NULL,
@@ -109,9 +119,9 @@ CREATE TABLE `session` (
 	`user_id` text NOT NULL,
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE cascade
 );
-CREATE UNIQUE INDEX `session_token_unique` ON `session` (`token`);
-CREATE INDEX `session_userId_idx` ON `session` (`user_id`);
-CREATE TABLE `user` (
+CREATE UNIQUE INDEX IF NOT EXISTS `session_token_unique` ON `session` (`token`);
+CREATE INDEX IF NOT EXISTS `session_userId_idx` ON `session` (`user_id`);
+CREATE TABLE IF NOT EXISTS `user` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`email` text NOT NULL,
@@ -120,8 +130,8 @@ CREATE TABLE `user` (
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
 	`updated_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL
 );
-CREATE UNIQUE INDEX `user_email_unique` ON `user` (`email`);
-CREATE TABLE `verification` (
+CREATE UNIQUE INDEX IF NOT EXISTS `user_email_unique` ON `user` (`email`);
+CREATE TABLE IF NOT EXISTS `verification` (
 	`id` text PRIMARY KEY NOT NULL,
 	`identifier` text NOT NULL,
 	`value` text NOT NULL,
@@ -129,8 +139,8 @@ CREATE TABLE `verification` (
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
 	`updated_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL
 );
-CREATE INDEX `verification_identifier_idx` ON `verification` (`identifier`);
-CREATE TABLE `availability_templates` (
+CREATE INDEX IF NOT EXISTS `verification_identifier_idx` ON `verification` (`identifier`);
+CREATE TABLE IF NOT EXISTS `availability_templates` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -142,7 +152,7 @@ CREATE TABLE `availability_templates` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `blocked_dates` (
+CREATE TABLE IF NOT EXISTS `blocked_dates` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -152,7 +162,7 @@ CREATE TABLE `blocked_dates` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `refund_audit_log` (
+CREATE TABLE IF NOT EXISTS `refund_audit_log` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`booking_id` text NOT NULL,
@@ -164,11 +174,11 @@ CREATE TABLE `refund_audit_log` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`booking_id`) REFERENCES `bookings`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE UNIQUE INDEX `cancellations_booking_id_unique` ON `cancellations` (`booking_id`);
-CREATE UNIQUE INDEX `bookings_stripe_payment_intent_id_unique` ON `bookings` (`stripe_payment_intent_id`);
-CREATE UNIQUE INDEX `instructors_user_id_unique` ON `instructors` (`user_id`);
-CREATE UNIQUE INDEX `bookings_instructor_slot_unique` ON `bookings` (`instructor_id`,`start_time`) WHERE status = 'confirmed';
-CREATE TABLE `invitations` (
+CREATE UNIQUE INDEX IF NOT EXISTS `cancellations_booking_id_unique` ON `cancellations` (`booking_id`);
+CREATE UNIQUE INDEX IF NOT EXISTS `bookings_stripe_payment_intent_id_unique` ON `bookings` (`stripe_payment_intent_id`);
+CREATE UNIQUE INDEX IF NOT EXISTS `instructors_user_id_unique` ON `instructors` (`user_id`);
+CREATE UNIQUE INDEX IF NOT EXISTS `bookings_instructor_slot_unique` ON `bookings` (`instructor_id`,`start_time`) WHERE status = 'confirmed';
+CREATE TABLE IF NOT EXISTS `invitations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`email` text NOT NULL,
@@ -180,9 +190,9 @@ CREATE TABLE `invitations` (
 	`created_at` text DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE UNIQUE INDEX `invitations_token_unique` ON `invitations` (`token`);
-CREATE UNIQUE INDEX `account_credits_stripe_payment_intent_id_unique` ON `account_credits` (`stripe_payment_intent_id`);
-CREATE TABLE `extra_availability` (
+CREATE UNIQUE INDEX IF NOT EXISTS `invitations_token_unique` ON `invitations` (`token`);
+CREATE UNIQUE INDEX IF NOT EXISTS `account_credits_stripe_payment_intent_id_unique` ON `account_credits` (`stripe_payment_intent_id`);
+CREATE TABLE IF NOT EXISTS `extra_availability` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -195,7 +205,7 @@ CREATE TABLE `extra_availability` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE TABLE `waitlist_entries` (
+CREATE TABLE IF NOT EXISTS `waitlist_entries` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -207,9 +217,9 @@ CREATE TABLE `waitlist_entries` (
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE UNIQUE INDEX `waitlist_unique` ON `waitlist_entries` (`instructor_id`,`client_id`,`date`);
-CREATE INDEX `bookings_payment_group_idx` ON `bookings` (`payment_group_id`);
-CREATE TABLE `activity_log` (
+CREATE UNIQUE INDEX IF NOT EXISTS `waitlist_unique` ON `waitlist_entries` (`instructor_id`,`client_id`,`date`);
+CREATE INDEX IF NOT EXISTS `bookings_payment_group_idx` ON `bookings` (`payment_group_id`);
+CREATE TABLE IF NOT EXISTS `activity_log` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	-- "staff" | "customer" | "guest" | "system"
@@ -222,8 +232,8 @@ CREATE TABLE `activity_log` (
 	`created_at` text DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE INDEX `activity_log_created_idx` ON `activity_log` (`created_at`);
-CREATE TABLE `booking_notes` (
+CREATE INDEX IF NOT EXISTS `activity_log_created_idx` ON `activity_log` (`created_at`);
+CREATE TABLE IF NOT EXISTS `booking_notes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`booking_id` text NOT NULL,
@@ -237,9 +247,9 @@ CREATE TABLE `booking_notes` (
 	FOREIGN KEY (`client_id`) REFERENCES `clients`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`author_instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE INDEX `booking_notes_client_idx` ON `booking_notes` (`client_id`,`created_at`);
-CREATE UNIQUE INDEX `booking_notes_booking_unique` ON `booking_notes` (`booking_id`);
-CREATE TABLE `locations` (
+CREATE INDEX IF NOT EXISTS `booking_notes_client_idx` ON `booking_notes` (`client_id`,`created_at`);
+CREATE UNIQUE INDEX IF NOT EXISTS `booking_notes_booking_unique` ON `booking_notes` (`booking_id`);
+CREATE TABLE IF NOT EXISTS `locations` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`name` text NOT NULL,
@@ -249,8 +259,8 @@ CREATE TABLE `locations` (
 	`created_at` text DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE INDEX `availability_templates_location_idx` ON `availability_templates` (`location_id`);
-CREATE TABLE `calendar_feeds` (
+CREATE INDEX IF NOT EXISTS `availability_templates_location_idx` ON `availability_templates` (`location_id`);
+CREATE TABLE IF NOT EXISTS `calendar_feeds` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -262,8 +272,8 @@ CREATE TABLE `calendar_feeds` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE UNIQUE INDEX `calendar_feeds_instructor_unique` ON `calendar_feeds` (`instructor_id`);
-CREATE TABLE `external_busy` (
+CREATE UNIQUE INDEX IF NOT EXISTS `calendar_feeds_instructor_unique` ON `calendar_feeds` (`instructor_id`);
+CREATE TABLE IF NOT EXISTS `external_busy` (
 	`id` text PRIMARY KEY NOT NULL,
 	`tenant_id` text NOT NULL,
 	`instructor_id` text NOT NULL,
@@ -273,4 +283,4 @@ CREATE TABLE `external_busy` (
 	FOREIGN KEY (`tenant_id`) REFERENCES `tenants`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`instructor_id`) REFERENCES `instructors`(`id`) ON UPDATE no action ON DELETE no action
 );
-CREATE INDEX `external_busy_instructor_idx` ON `external_busy` (`instructor_id`,`start_time`);
+CREATE INDEX IF NOT EXISTS `external_busy_instructor_idx` ON `external_busy` (`instructor_id`,`start_time`);

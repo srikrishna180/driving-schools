@@ -6,6 +6,7 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"github.com/srikrishna180/driving-schools/internal/schema"
 
 	_ "modernc.org/sqlite"
 )
@@ -62,6 +63,15 @@ func Open(path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("ping %s: %w", path, err)
 	}
+
+	// Before anything reads or writes. The app is deployed by replacing a
+	// binary, so a schema change has to apply itself on boot — there is no
+	// separate migrate step for anyone to forget.
+	if err := schema.Apply(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrating %s: %w", path, err)
+	}
+
 	return &DB{db}, nil
 }
 

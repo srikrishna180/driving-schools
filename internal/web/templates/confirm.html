@@ -1,6 +1,6 @@
 {{define "confirm"}}
 <section class="narrow stack">
-  <h1>Confirm your lesson</h1>
+  <h1 class="page-title">Confirm your lesson</h1>
   <div class="card stack-sm">
     <div class="row"><span class="grow">When</span><strong>{{formatDateTime .Start}}</strong></div>
     <div class="row"><span class="grow">With</span><span>{{.InstructorName}}</span></div>
@@ -42,7 +42,7 @@
   <input type="hidden" name="email" value="{{.Email}}">
   <input type="hidden" name="phone" value="{{.Phone}}">
   <input type="hidden" name="address" value="{{.Address}}">
-  <button class="btn" type="submit">
+  <button class="btn btn-wide" type="submit">
     {{if gt .DueNow 0.0}}Continue to payment{{else}}Confirm — paid with credit{{end}}
   </button>
 </form>
@@ -65,7 +65,7 @@
               autocomplete="street-address" required>{{.Address}}</textarea></label>
   {{end}}
 
-  <button class="btn" type="submit">
+  <button class="btn btn-wide" type="submit">
     {{if and .SignedIn (le .DueNow 0.0)}}Confirm — paid with credit{{else}}Continue to payment{{end}}
   </button>
 </form>
@@ -74,9 +74,9 @@
 
 {{define "confirm-pay"}}
 <div class="card stack">
-  <h2>Payment</h2>
+  <h2 class="section-title">Payment</h2>
   <div id="payment-element"></div>
-  <button class="btn" id="pay" type="button">Pay {{money .Price}}</button>
+  <button class="btn btn-wide" id="pay" type="button">Pay {{money .Price}}</button>
   <p class="muted" id="pay-error" role="alert"></p>
 </div>
 
@@ -118,7 +118,7 @@
 
 {{define "guest-booking"}}
 <section class="narrow stack">
-  <h1>Your lesson</h1>
+  <h1 class="page-title">Your lesson</h1>
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 

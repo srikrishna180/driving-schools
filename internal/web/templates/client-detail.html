@@ -3,7 +3,7 @@
 
   <div>
     <a class="muted" href="/clients">‹ All learners</a>
-    <h1>{{.Name}}</h1>
+    <h1 class="page-title">{{.Name}}</h1>
     <p class="muted">
       {{if .Email}}<a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}
       {{if .Phone}}· <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}
@@ -36,7 +36,7 @@
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
   {{if .Upcoming}}
-  <h2>Upcoming</h2>
+  <h2 class="section-title">Upcoming</h2>
   <div class="card rows">
     {{range .Upcoming}}
     <div class="row">
@@ -50,7 +50,7 @@
   </div>
   {{end}}
 
-  <h2>History</h2>
+  <h2 class="section-title">History</h2>
   {{if not .Past}}
     <p class="muted">No lessons yet.</p>
   {{else}}

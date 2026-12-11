@@ -1,6 +1,6 @@
 {{define "packages"}}
 <section class="stack">
-  <h1>Packages</h1>
+  <h1 class="page-title">Packages</h1>
   <p class="muted">Buy hours up front at a discount. Credit never expires and is used
     automatically next time you book.</p>
 
@@ -13,7 +13,7 @@
   <div class="cols-3">
     {{range .Packages}}
     <div class="card stack-sm">
-      <h2>{{.Name}}</h2>
+      <h2 class="section-title">{{.Name}}</h2>
       <p class="muted">{{.Blurb}}</p>
       <div class="row">
         <span class="grow"><strong>{{money .Price}}</strong></span>
@@ -32,7 +32,7 @@
 
 {{define "buy"}}
 <section class="narrow stack">
-  <h1>{{.Package.Name}}</h1>
+  <h1 class="page-title">{{.Package.Name}}</h1>
 
   <div class="card stack-sm">
     <div class="row"><span class="grow">You pay</span><strong>{{money .Package.Price}}</strong></div>

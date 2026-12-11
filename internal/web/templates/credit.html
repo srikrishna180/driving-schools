@@ -1,7 +1,7 @@
 {{define "my-credit"}}
 <section class="stack">
 
-  <h1>Your credit</h1>
+  <h1 class="page-title">Your credit</h1>
 
   <div class="card card-body">
     <p class="label">Balance</p>
@@ -14,7 +14,7 @@
     balance is a plain SUM — and this list is why it is what it is, which
     is the question people actually have.
   */}}
-  <h2>History</h2>
+  <h2 class="section-title">History</h2>
   {{if not .Entries}}
     <p class="muted">No credit yet.</p>
   {{else}}
@@ -46,7 +46,7 @@
 {{define "booking-success"}}
 <section class="narrow stack center">
   {{if .Found}}
-    <h1>Payment received</h1>
+    <h1 class="page-title">Payment received</h1>
     <p class="muted">Your lesson on {{formatDateTimeLong .StartTime}}{{if .Instructor}} with {{.Instructor}}{{end}} is confirmed.</p>
     <p class="muted">Times shown in {{.Timezone}}.</p>
     <div class="actions" style="justify-content:center">
@@ -65,7 +65,7 @@
       here would be claiming something the database has not yet been told,
       so this says what is actually true.
     */}}
-    <h1>Payment received</h1>
+    <h1 class="page-title">Payment received</h1>
     <p class="muted">We have your payment. The booking is being written now, and your
       confirmation email will follow in a moment.</p>
     <div class="actions" style="justify-content:center">
