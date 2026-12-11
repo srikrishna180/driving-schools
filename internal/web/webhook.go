@@ -152,6 +152,9 @@ func (s *Server) fulfil(ctx context.Context, intent payment.Intent) error {
 		StripePaymentIntentID: intent.ID,
 		CreditApplied:         creditUsed,
 		ServiceAddress:        details.Address,
+		// Carried through Stripe's metadata: the webhook is a fresh
+		// request from their servers with no session behind it.
+		Transmission: m["transmission"],
 	})
 	if err != nil {
 		if errors.Is(err, booking.ErrSlotUnavailable) {
@@ -179,6 +182,9 @@ func (s *Server) fulfil(ctx context.Context, intent payment.Intent) error {
 		Price:       price,
 		Address:     details.Address,
 		ManageURL:   guest.URL(s.appURL, s.secret, made.BookingID),
+		// Looked up from the metadata the checkout carried, since the
+		// webhook has no session and no view behind it.
+		Transmission: s.cfg.TransmissionLabel(m["transmission"]),
 	}, "lesson"))
 
 	return nil

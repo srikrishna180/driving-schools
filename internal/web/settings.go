@@ -34,6 +34,17 @@ type staffSetting struct {
 	// Self marks the viewer's own row, which cannot be removed: removing
 	// yourself would lock the school out of its own settings.
 	Self bool
+
+	// What this person can teach in, as tickboxes. Empty list = the
+	// school does not ask.
+	Transmissions []transmissionTick
+}
+
+// transmissionTick is one gearbox option against one instructor.
+type transmissionTick struct {
+	Value string
+	Label string
+	On    bool
 }
 
 type settingsView struct {
@@ -94,7 +105,7 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 	// taking somebody back has to be possible from here.
 	rows, err := s.db.Query(`
 		SELECT id, name, COALESCE(email, ''), role, hourly_rate,
-		       deactivated_at IS NOT NULL
+		       deactivated_at IS NOT NULL, COALESCE(transmissions, '')
 		FROM instructors WHERE tenant_id = ?
 		ORDER BY deactivated_at IS NOT NULL, role != 'owner', name`, st.TenantID)
 	if err != nil {
@@ -104,11 +115,18 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 
 	for rows.Next() {
 		var m staffSetting
+		var teaches string
 		if err := rows.Scan(&m.ID, &m.Name, &m.Email, &m.Role,
-			&m.HourlyRate, &m.Deactivated); err != nil {
+			&m.HourlyRate, &m.Deactivated, &teaches); err != nil {
 			return v, err
 		}
 		m.Self = m.ID == st.InstructorID
+		for _, t := range s.cfg.Transmissions {
+			m.Transmissions = append(m.Transmissions, transmissionTick{
+				Value: t.Value, Label: t.Label,
+				On: domain.TeachesTransmission(teaches, t.Value),
+			})
+		}
 		v.Team = append(v.Team, m)
 	}
 	return v, rows.Err()
@@ -149,6 +167,36 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
 			"settings.school", "School details changed", "tenant", st.TenantID, s.now())
 		redraw("Saved.", "", http.StatusOK)
+
+	case "transmissions":
+		// Which gearboxes this instructor can teach in. Owner-only, like
+		// everything else on this page.
+		id := r.FormValue("instructor")
+		var picked []string
+		for _, t := range s.cfg.Transmissions {
+			if r.FormValue("tx-"+t.Value) != "" {
+				picked = append(picked, t.Value)
+			}
+		}
+		// Every box unticked would mean "teaches nothing", which empties
+		// this person's calendar silently. Almost always a slip, and the
+		// honest reading is "no restriction" — so store empty, which is
+		// what an instructor who has never been asked already has.
+		stored := domain.JoinTransmissions(picked)
+		if _, err := s.db.Exec(`UPDATE instructors SET transmissions = ?
+		                        WHERE id = ? AND tenant_id = ?`,
+			nullIfBlank(stored), id, st.TenantID); err != nil {
+			redraw("", "Couldn't save that.", http.StatusInternalServerError)
+			return
+		}
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.transmissions", "Changed what an instructor teaches in",
+			"instructor", id, s.now())
+		if stored == "" {
+			redraw("Saved — no transmission restriction.", "", http.StatusOK)
+		} else {
+			redraw("Saved.", "", http.StatusOK)
+		}
 
 	case "rate":
 		id := r.FormValue("instructor")
@@ -322,4 +370,13 @@ func (s *Server) transferOwnership(w http.ResponseWriter, r *http.Request, st St
 func (s *Server) timezone() string {
 	_, _, tz, _ := s.tenant()
 	return tz
+}
+
+// nullIfBlank stores NULL rather than an empty string, so "never asked"
+// and "asked and cleared" look the same to every reader of the column.
+func nullIfBlank(v string) any {
+	if v == "" {
+		return nil
+	}
+	return v
 }

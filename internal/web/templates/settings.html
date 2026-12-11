@@ -49,6 +49,23 @@
                  value="{{printf "%.2f" .HourlyRate}}" aria-label="Hourly rate for {{.Name}}">
           <button class="btn btn-quiet" type="submit">Save rate</button>
         </form>
+
+        {{if .Transmissions}}
+        {{/* An instructor teaches in the car they own, so this decides
+             who the booking page can offer for a manual lesson. Both
+             ticked, or neither, means no restriction. */}}
+        <form hx-post="/settings" hx-target="#main" class="pair">
+          <input type="hidden" name="intent" value="transmissions">
+          <input type="hidden" name="instructor" value="{{.ID}}">
+          {{range .Transmissions}}
+          <label class="tick">
+            <input type="checkbox" name="tx-{{.Value}}" {{if .On}}checked{{end}}>
+            <span>{{.Label}}</span>
+          </label>
+          {{end}}
+          <button class="btn btn-quiet" type="submit">Save</button>
+        </form>
+        {{end}}
         {{end}}
 
         {{if .Deactivated}}

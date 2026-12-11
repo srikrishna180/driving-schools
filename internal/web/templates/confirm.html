@@ -5,6 +5,7 @@
     <div class="row"><span class="grow">When</span><strong>{{formatDateTime .Start}}</strong></div>
     <div class="row"><span class="grow">With</span><span>{{.InstructorName}}</span></div>
     <div class="row"><span class="grow">Length</span><span>{{.Minutes}} min</span></div>
+    {{if .TransmissionLabel}}<div class="row"><span class="grow">Transmission</span><span>{{.TransmissionLabel}}</span></div>{{end}}
     <div class="row"><span class="grow">Price</span><strong>{{money .Price}}</strong></div>
   </div>
   <div id="checkout">{{template "confirm-form" .}}</div>

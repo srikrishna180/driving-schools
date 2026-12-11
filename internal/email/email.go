@@ -150,6 +150,12 @@ type Booking struct {
 	// they had settled a lesson they still owe for. That is the kind of
 	// thing people quote back at you on the doorstep.
 	PayOnTheDay bool
+
+	// Which gearbox, already in the words the school uses. Empty where
+	// the school does not ask. Worth saying back: a learner who booked
+	// manual and is sent an automatic has lost the hour, and the
+	// confirmation is their chance to catch it.
+	Transmission string
 }
 
 // Confirmation tells someone their booking is made.
@@ -158,6 +164,9 @@ func Confirmation(b Booking, bookingWord string) Message {
 	fmt.Fprintf(&body, "Hi %s,\n\n", firstName(b.ClientName))
 	fmt.Fprintf(&body, "Your %s with %s is confirmed for %s.\n",
 		bookingWord, b.SchoolName, b.StartTime)
+	if b.Transmission != "" {
+		fmt.Fprintf(&body, "\nTransmission: %s\n", b.Transmission)
+	}
 	if b.Address != "" {
 		fmt.Fprintf(&body, "\nWe'll come to you at:\n%s\n", b.Address)
 	}

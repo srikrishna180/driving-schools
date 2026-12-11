@@ -20,6 +20,9 @@ type bookingRow struct {
 	ClientName     string
 	InstructorName string
 	ServiceAddress string
+	// Which gearbox was booked, already turned into what a person reads.
+	// The instructor needs it: it decides which car they bring.
+	Transmission string
 	// Mine says whether the viewer may act on this row. The listing and the
 	// actions behind it use the same rule, so a button is never shown that
 	// the action would then refuse — and, more importantly, never hidden
@@ -217,7 +220,8 @@ func (s *Server) listBookings(st Staff, q, fromDate, toDate string) ([]bookingRo
 		                                     FROM refund_audit_log
 		                                     WHERE booking_id = b.id), 0)
 		       END,
-		       c.name, i.name, coalesce(b.service_address, ''), b.instructor_id
+		       c.name, i.name, coalesce(b.service_address, ''), b.instructor_id,
+		       coalesce(b.transmission, '')
 		FROM bookings b
 		JOIN clients c ON c.id = b.client_id
 		JOIN instructors i ON i.id = b.instructor_id
@@ -255,12 +259,17 @@ func (s *Server) listBookings(st Staff, q, fromDate, toDate string) ([]bookingRo
 	var out []bookingRow
 	for rows.Next() {
 		var b bookingRow
-		var instructorID string
+		var instructorID, transmission string
 		if err := rows.Scan(&b.ID, &b.StartTime, &b.EndTime, &b.Price, &b.Status,
 			&b.Refundable, &b.ClientName, &b.InstructorName, &b.ServiceAddress,
-			&instructorID); err != nil {
+			&instructorID, &transmission); err != nil {
 			return nil, err
 		}
+		// Rendered here rather than in the template: the stored value is
+		// an identifier, the label is what the school calls it, and a
+		// booking whose option has since been dropped still has to read
+		// as something true.
+		b.Transmission = s.cfg.TransmissionLabel(transmission)
 		b.Mine = st.IsOwner() || instructorID == st.InstructorID
 		out = append(out, b)
 	}

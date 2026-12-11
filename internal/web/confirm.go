@@ -28,6 +28,10 @@ type confirmView struct {
 	End            string
 	Price          float64
 	NeedsAddress   bool
+	// What gearbox was asked for, and what to call it on screen. Empty
+	// when the school does not ask.
+	Transmission      string
+	TransmissionLabel string
 
 	// Set once a payment has been opened.
 	ClientSecret   string
@@ -70,33 +74,53 @@ func (s *Server) buildConfirmView(r *http.Request) (confirmView, error) {
 	}
 
 	start := q.Get("start")
+
+	// Only a gearbox this school offers. The booking page builds this
+	// link, but a link can be edited, and an unknown value would be
+	// stored on the booking and printed in the confirmation email.
+	transmission := q.Get("transmission")
+	if !s.cfg.HasTransmission(transmission) {
+		transmission = ""
+	}
+
 	minutes, _ := strconv.Atoi(q.Get("minutes"))
 	svc, ok := s.cfg.ServiceByMinutes(minutes)
 	if !ok || start == "" {
 		return confirmView{}, errBadRequest
 	}
 
-	var name string
+	var name, teaches string
 	var rate float64
 	err = s.db.QueryRow(`
-		SELECT name, hourly_rate FROM instructors
+		SELECT name, hourly_rate, COALESCE(transmissions, '') FROM instructors
 		WHERE id = ? AND takes_bookings = 1 AND deactivated_at IS NULL`,
 		q.Get("instructor"),
-	).Scan(&name, &rate)
+	).Scan(&name, &rate, &teaches)
 	if err != nil {
 		return confirmView{}, errBadRequest
 	}
 
+	// The booking page only offers instructors who teach the chosen
+	// gearbox, but it gets there by a link, and a link can be edited.
+	// Checked here as well so a hand-made URL cannot book a manual lesson
+	// with someone who drives an automatic — the sort of mistake nobody
+	// notices until the car turns up.
+	if !domain.TeachesTransmission(teaches, transmission) {
+		return confirmView{}, errBadRequest
+	}
+
 	view := confirmView{
-		Title:          "Confirm your " + "lesson",
-		SchoolName:     schoolName,
-		Timezone:       tz,
-		InstructorID:   q.Get("instructor"),
-		InstructorName: name,
-		Minutes:        minutes,
-		Start:          start,
-		End:            domain.AddMinutes(start, minutes),
-		Price:          config.PriceForService(svc, rate),
+		Title:             "Confirm your " + "lesson",
+		SchoolName:        schoolName,
+		Timezone:          tz,
+		Transmission:      transmission,
+		TransmissionLabel: s.cfg.TransmissionLabel(transmission),
+		InstructorID:      q.Get("instructor"),
+		InstructorName:    name,
+		Minutes:           minutes,
+		Start:             start,
+		End:               domain.AddMinutes(start, minutes),
+		Price:             config.PriceForService(svc, rate),
 		// Always required: the instructor collects the learner, so a
 		// booking without an address is one nobody can turn up to.
 		NeedsAddress:   true,
@@ -200,6 +224,7 @@ func (s *Server) handlePay(w http.ResponseWriter, r *http.Request) {
 			"address":      details.Address,
 			"clientId":     view.ClientID,
 			"creditUsed":   strconv.FormatFloat(view.CreditToUse, 'f', 2, 64),
+			"transmission": view.Transmission,
 		})
 	if err != nil {
 		slog.Error("could not open a payment", "err", err)
@@ -254,6 +279,7 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 		Price:          view.Price,
 		CreditApplied:  view.CreditToUse,
 		ServiceAddress: details.Address,
+		Transmission:   view.Transmission,
 	})
 	if err != nil {
 		if errors.Is(err, booking.ErrSlotUnavailable) {
@@ -268,12 +294,13 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 	}
 
 	go s.mail.Send(context.WithoutCancel(r.Context()), email.Confirmation(email.Booking{
-		ClientName:  details.Name,
-		ClientEmail: details.Email,
-		SchoolName:  schoolName,
-		StartTime:   domain.FormatDateTimeLong(view.Start),
-		Price:       view.Price,
-		Address:     details.Address,
+		ClientName:   details.Name,
+		ClientEmail:  details.Email,
+		SchoolName:   schoolName,
+		StartTime:    domain.FormatDateTimeLong(view.Start),
+		Price:        view.Price,
+		Address:      details.Address,
+		Transmission: view.TransmissionLabel,
 	}, "lesson"))
 
 	hx.SeeOther(w, r, "/my-bookings")
@@ -304,6 +331,7 @@ func (s *Server) bookWithCreditJSON(r *http.Request, view confirmView,
 		Price:          view.Price,
 		CreditApplied:  view.CreditToUse,
 		ServiceAddress: details.Address,
+		Transmission:   view.Transmission,
 	})
 	if err != nil {
 		return "", err
@@ -312,12 +340,13 @@ func (s *Server) bookWithCreditJSON(r *http.Request, view confirmView,
 	// Detached and never awaited into a failure path: a booking that
 	// committed must not be reported as failed because an email bounced.
 	go s.mail.Send(context.WithoutCancel(r.Context()), email.Confirmation(email.Booking{
-		ClientName:  details.Name,
-		ClientEmail: details.Email,
-		SchoolName:  schoolName,
-		StartTime:   domain.FormatDateTimeLong(view.Start),
-		Price:       view.Price,
-		Address:     details.Address,
+		ClientName:   details.Name,
+		ClientEmail:  details.Email,
+		SchoolName:   schoolName,
+		StartTime:    domain.FormatDateTimeLong(view.Start),
+		Price:        view.Price,
+		Address:      details.Address,
+		Transmission: view.TransmissionLabel,
 	}, "lesson"))
 
 	return made.BookingID, nil

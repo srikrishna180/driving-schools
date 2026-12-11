@@ -325,7 +325,7 @@ func (s *Server) tenant() (id, name, timezone string, err error) {
 // lesson" has to remain answerable — but they must not appear here.
 func (s *Server) bookableInstructors(tenantID string) ([]instructorView, error) {
 	rows, err := s.db.Query(`
-		SELECT id, name, hourly_rate FROM instructors
+		SELECT id, name, hourly_rate, COALESCE(transmissions, '') FROM instructors
 		WHERE tenant_id = ? AND takes_bookings = 1 AND deactivated_at IS NULL
 		ORDER BY role DESC, created_at`, tenantID)
 	if err != nil {
@@ -336,7 +336,7 @@ func (s *Server) bookableInstructors(tenantID string) ([]instructorView, error) 
 	var out []instructorView
 	for rows.Next() {
 		var i instructorView
-		if err := rows.Scan(&i.ID, &i.Name, &i.HourlyRate); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.HourlyRate, &i.Transmissions); err != nil {
 			return nil, err
 		}
 		out = append(out, i)

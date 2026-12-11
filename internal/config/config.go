@@ -93,6 +93,54 @@ type School struct {
 
 	// Empty switches prepaid bundles off entirely.
 	Packages []Package
+
+	// Transmissions a learner can choose between — for a driving school,
+	// automatic and manual.
+	//
+	// Empty means the question is never asked, which is right for every
+	// clone that does not teach driving: a clinic has no opinion about
+	// gearboxes. Same shape as the online-methods list, for the same
+	// reason — a business that only does one thing should not see a
+	// picker with one option on it.
+	//
+	// This is a constraint rather than a preference. An instructor
+	// teaches in the car they own, so the choice decides who can take the
+	// booking at all, not just what gets written on it.
+	Transmissions []Transmission
+}
+
+// Transmission is one gearbox a lesson can be taught in.
+type Transmission struct {
+	// Stored on the instructor and the booking. Keep it stable: it is in
+	// the database, unlike Label.
+	Value string
+	Label string
+	// Longer copy under the label on the booking page.
+	Note string
+}
+
+// TransmissionLabel turns a stored value back into what a person reads,
+// falling back to the value itself so an old booking whose option has
+// since been removed still says something true.
+func (s School) TransmissionLabel(value string) string {
+	for _, t := range s.Transmissions {
+		if t.Value == value {
+			return t.Label
+		}
+	}
+	return value
+}
+
+// HasTransmission reports whether a value is one this school offers. The
+// server checks every submitted value against this — the booking page is
+// a list of links, and a link can be edited.
+func (s School) HasTransmission(value string) bool {
+	for _, t := range s.Transmissions {
+		if t.Value == value {
+			return true
+		}
+	}
+	return false
 }
 
 // DriveAcademy is the configuration this deployment runs.
@@ -119,8 +167,15 @@ var DriveAcademy = School{
 	// needs time to drive between them.
 	TravelBufferMinutes: 30,
 	BookingWindowDays:   60,
-	Currency:            "AUD",
-	Timezone:            "Australia/Brisbane",
+
+	Transmissions: []Transmission{
+		{Value: "automatic", Label: "Automatic",
+			Note: "Simplest route to a licence"},
+		{Value: "manual", Label: "Manual",
+			Note: "No transmission restriction on your licence"},
+	},
+	Currency: "AUD",
+	Timezone: "Australia/Brisbane",
 
 	// CreditValue is the lesson value the learner receives; Price is what
 	// they pay. The gap is the discount.

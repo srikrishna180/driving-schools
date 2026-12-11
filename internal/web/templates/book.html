@@ -6,14 +6,34 @@
       Times shown in {{.Timezone}}.</p>
   </header>
 
+  {{if .Transmissions}}
+  {{/* First, because it decides who can teach you at all — an instructor
+       teaches in the car they own. Hidden entirely when a school does not
+       teach driving. */}}
+  <div class="field">
+    <span class="label">Transmission</span>
+    <div class="chips">
+      {{range .Transmissions}}
+      <a class="chip{{if .On}} chip-on{{end}}"
+         href="/book?minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}&transmission={{.Value}}"
+         hx-get="/book?minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}&transmission={{.Value}}"
+         hx-target="#main" hx-push-url="true"
+         {{if .On}}aria-current="true"{{end}}>
+        {{.Label}}{{if .Note}} <span class="chip-note">{{.Note}}</span>{{end}}
+      </a>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
   {{if gt (len .Instructors) 1}}
   <div class="field">
     <span class="label">Instructor</span>
     <div class="chips">
       {{range .Instructors}}
       <a class="chip{{if eq .ID $.InstructorID}} chip-on{{end}}"
-         href="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
-         hx-get="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         href="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
+         hx-get="/book?instructor={{.ID}}&minutes={{$.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
          hx-target="#main" hx-push-url="true"
          {{if eq .ID $.InstructorID}}aria-current="true"{{end}}>{{.Name}}</a>
       {{end}}
@@ -26,8 +46,8 @@
     <div class="chips">
       {{range .Services}}
       <a class="chip{{if eq .Minutes $.Minutes}} chip-on{{end}}"
-         href="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
-         hx-get="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}"
+         href="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
+         hx-get="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
          hx-target="#main" hx-push-url="true"
          {{if eq .Minutes $.Minutes}}aria-current="true"{{end}}>
         {{.Name}} <span class="chip-note tabular">{{money .Price}}</span>
@@ -42,11 +62,11 @@
         <div class="month">
           <span class="month-name">{{.MonthLabel}}</span>
           <span class="spacer"></span>
-          <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
-             hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}"
+          <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
+             hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.PrevMonth}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
              hx-target="#main" hx-push-url="true" aria-label="Previous month">&lsaquo;</a>
-          <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
-             hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}"
+          <a class="step" href="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
+             hx-get="/book?instructor={{.InstructorID}}&minutes={{.Minutes}}&month={{.NextMonth}}{{if .Transmission}}&transmission={{.Transmission}}{{end}}"
              hx-target="#main" hx-push-url="true" aria-label="Next month">&rsaquo;</a>
         </div>
 
@@ -55,9 +75,9 @@
           {{range .Days}}
             {{if .Available}}
               <a class="day{{if not .InMonth}} dim{{end}}{{if .IsToday}} day-today{{end}}{{if eq .Date $.Date}} day-on{{end}}"
-                 href="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
-                 hx-get="/slots?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
-                 hx-target="#slots" hx-push-url="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}"
+                 href="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
+                 hx-get="/slots?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
+                 hx-target="#slots" hx-push-url="/book?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&date={{.Date}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
                  aria-label="{{formatDate .Date}}"
                  {{if eq .Date $.Date}}aria-current="date"{{end}}>{{.DayOfMonth}}</a>
             {{else}}
@@ -136,7 +156,7 @@
     </div>
     <div class="times">
       {{range .Times}}
-      <a class="time" href="/book/confirm?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&start={{$.Date}}T{{.}}">
+      <a class="time" href="/book/confirm?instructor={{$.InstructorID}}&minutes={{$.Minutes}}&start={{$.Date}}T{{.}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}">
         {{formatTime .}}
       </a>
       {{end}}

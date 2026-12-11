@@ -15,6 +15,16 @@ type instructorView struct {
 	ID         string
 	Name       string
 	HourlyRate float64
+	// Comma-separated; empty means no restriction. See
+	// domain.TeachesTransmission.
+	Transmissions string
+}
+
+type transmissionView struct {
+	Value string
+	Label string
+	Note  string
+	On    bool
 }
 
 type serviceView struct {
@@ -35,6 +45,11 @@ type bookView struct {
 	InstructorID string
 	Minutes      int
 	Date         string
+
+	// The gearbox picker. Empty Transmissions means this school never
+	// asks, and the whole strip disappears.
+	Transmissions []transmissionView
+	Transmission  string
 
 	MonthLabel string
 	PrevMonth  string
@@ -95,6 +110,33 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 		return bookView{}, sql.ErrNoRows
 	}
 
+	// The gearbox, if this school teaches driving. Only a value the
+	// school actually offers: the picker is a set of links, and a link
+	// can be edited.
+	transmission := q.Get("transmission")
+	if !s.cfg.HasTransmission(transmission) {
+		transmission = ""
+	}
+
+	// Whoever can teach it. An instructor teaches in the car they own, so
+	// this decides who can take the booking, not just what gets written
+	// on it — offering a manual lesson with someone who drives an
+	// automatic wastes the hour and the learner finds out on the kerb.
+	if transmission != "" {
+		var able []instructorView
+		for _, p := range people {
+			if domain.TeachesTransmission(p.Transmissions, transmission) {
+				able = append(able, p)
+			}
+		}
+		// If nobody is set up for it, fall back to everybody rather than
+		// showing an empty page. A school that has not filled this in yet
+		// still has to be able to take bookings.
+		if len(able) > 0 {
+			people = able
+		}
+	}
+
 	// Requested instructor, else the first — never nothing, so the page
 	// always has something to show.
 	selected := people[0]
@@ -105,6 +147,14 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 				break
 			}
 		}
+	}
+
+	transmissions := make([]transmissionView, 0, len(s.cfg.Transmissions))
+	for _, t := range s.cfg.Transmissions {
+		transmissions = append(transmissions, transmissionView{
+			Value: t.Value, Label: t.Label, Note: t.Note,
+			On: t.Value == transmission,
+		})
 	}
 
 	services := make([]serviceView, 0, len(s.cfg.Services))
@@ -142,13 +192,16 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 		Services:     services,
 		InstructorID: selected.ID,
 		Minutes:      minutes,
-		Date:         cal.Date,
-		MonthLabel:   cal.MonthLabel,
-		PrevMonth:    cal.PrevMonth,
-		NextMonth:    cal.NextMonth,
-		Weekdays:     weekdayLabels,
-		Days:         cal.Days,
-		Times:        cal.Times,
+
+		Transmissions: transmissions,
+		Transmission:  transmission,
+		Date:          cal.Date,
+		MonthLabel:    cal.MonthLabel,
+		PrevMonth:     cal.PrevMonth,
+		NextMonth:     cal.NextMonth,
+		Weekdays:      weekdayLabels,
+		Days:          cal.Days,
+		Times:         cal.Times,
 	}, nil
 }
 

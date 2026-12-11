@@ -54,7 +54,7 @@
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
           <p class="text-sm font-semibold">{{formatDateTime .StartTime}}</p>
-          <p class="mt-0.5 truncate text-xs text-ink-2">{{.ClientName}}{{if $.Staff.IsOwner}} · {{.InstructorName}}{{end}}</p>
+          <p class="mt-0.5 truncate text-xs text-ink-2">{{.ClientName}}{{if .Transmission}} · {{.Transmission}}{{end}}{{if $.Staff.IsOwner}} · {{.InstructorName}}{{end}}</p>
           {{if .ServiceAddress}}<p class="mt-0.5 truncate text-xs text-ink-3">{{.ServiceAddress}}</p>{{end}}
         </div>
         <div class="shrink-0 text-right">
@@ -85,6 +85,7 @@
           <td class="whitespace-nowrap px-4 py-3 font-medium">{{formatDateTime .StartTime}}</td>
           <td class="px-4 py-3">
             {{.ClientName}}
+            {{if .Transmission}}<span class="pill ml-1.5 align-middle">{{.Transmission}}</span>{{end}}
             {{if .ServiceAddress}}<span class="block text-xs text-ink-3">{{.ServiceAddress}}</span>{{end}}
           </td>
           {{if $.Staff.IsOwner}}<td class="px-4 py-3 text-ink-2">{{.InstructorName}}</td>{{end}}

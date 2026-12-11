@@ -44,6 +44,12 @@ type CreateParams struct {
 	CreditNote    string
 	// Where to attend, when the business travels to the customer.
 	ServiceAddress string
+
+	// Which gearbox the lesson is in. Empty where the school does not
+	// ask. Stored on the booking rather than derived from the instructor:
+	// someone who teaches both would otherwise leave it unanswerable, and
+	// "which car did we agree on" has to stay answerable after the fact.
+	Transmission string
 }
 
 // Result identifies what was written.
@@ -129,11 +135,13 @@ func CreateConfirmed(db *store.DB, p CreateParams) (Result, error) {
 			INSERT INTO bookings (
 				id, tenant_id, instructor_id, client_id,
 				start_time, end_time, price, status,
-				stripe_payment_intent_id, payment_group_id, service_address
-			) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)`,
+				stripe_payment_intent_id, payment_group_id, service_address,
+				transmission
+			) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?)`,
 			bookingID, p.TenantID, p.InstructorID, clientID,
 			p.StartTime, p.EndTime, p.Price,
 			nullIfEmpty(p.StripePaymentIntentID), groupID, nullIfEmpty(p.ServiceAddress),
+			nullIfEmpty(p.Transmission),
 		); err != nil {
 			return fmt.Errorf("insert booking: %w", err)
 		}
