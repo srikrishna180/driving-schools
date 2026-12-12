@@ -31,6 +31,14 @@ func staffFrom(r *http.Request) Staff {
 	return v
 }
 
+// withStaff is the other half of staffFrom. One key, shared by the web and
+// the app guards, so a handler written for one transport reads the same
+// value under the other — which is what lets buildClientDetail and friends
+// serve both.
+func withStaff(r *http.Request, st Staff) context.Context {
+	return context.WithValue(r.Context(), staffKey, st)
+}
+
 // requireStaff gates the staff screens.
 //
 // Two separate questions, and both matter: is this a valid session, and does
@@ -66,7 +74,7 @@ func (s *Server) requireStaff(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		next(w, r.WithContext(context.WithValue(r.Context(), staffKey, st)))
+		next(w, r.WithContext(withStaff(r, st)))
 	}
 }
 

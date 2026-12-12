@@ -175,6 +175,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// same binary and the same session cookie, so there is one place a
 	// price or a slug is decided.
 	s.apiRoutes(mux)
+	// The phone app's endpoints, authenticated by a bearer token rather
+	// than the cookie. See internal/web/apiv1.go.
+	s.appAPIRoutes(mux)
 	mux.HandleFunc("GET /packages", s.handlePackages)
 	mux.HandleFunc("GET /packages/{slug}", s.handleBuyPackage)
 	mux.HandleFunc("GET /accept-invite", s.handleAcceptForm)
