@@ -1,5 +1,5 @@
 {{define "availability"}}
-<section class="stack">
+<section class="form-measure grid gap-6">
 
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
@@ -44,7 +44,7 @@
 
   <header class="grid gap-1">
     <h1 class="page-title">Hours</h1>
-    <p class="text-[13.5px] text-ink-2">
+    <p class="max-w-[68ch] text-[13.5px] leading-relaxed text-ink-2">
       When people can book you, and when they can’t. Five things decide whether
       a slot is offered: your working week, a lesson already booked, time off,
       a break, and any extra hours you have opened up.
@@ -80,18 +80,16 @@
         <div class="stack-field lg:block">
           <span class="week-tag">Hours</span>
           <span class="week-field">
-            <input class="time-input" type="time" name="start-{{.DayOfWeek}}" value="{{.StartTime}}"
-                   aria-label="{{.Name}} starts at">
+            {{template "time-select" dict "name" (printf "start-%d" .DayOfWeek) "value" .StartTime "label" (printf "%s starts at" .Name)}}
             <span class="day-sep">to</span>
-            <input class="time-input" type="time" name="end-{{.DayOfWeek}}" value="{{.EndTime}}"
-                   aria-label="{{.Name}} finishes at">
+            {{template "time-select" dict "name" (printf "end-%d" .DayOfWeek) "value" .EndTime "label" (printf "%s finishes at" .Name)}}
           </span>
         </div>
 
         <div class="stack-field lg:block">
           <span class="week-tag">Lesson</span>
           <span class="week-field">
-            <select class="time-input" name="slot-{{.DayOfWeek}}" aria-label="{{.Name}} slot length">
+            <select class="time-select" name="slot-{{.DayOfWeek}}" aria-label="{{.Name}} slot length">
               {{$slot := .SlotMinutes}}
               {{range $.SlotLengths}}
               <option value="{{.}}" {{if eq . $slot}}selected{{end}}>{{.}} min</option>
@@ -108,11 +106,9 @@
               <span class="sr-only lg:not-sr-only">Lunch</span>
             </label>
             <span class="break-field">
-              <input class="time-input" type="time" name="break-start-{{.DayOfWeek}}" value="{{.BreakStart}}"
-                     aria-label="{{.Name}} break starts at">
+              {{template "time-select" dict "name" (printf "break-start-%d" .DayOfWeek) "value" .BreakStart "label" (printf "%s break starts at" .Name)}}
               <span class="day-sep">to</span>
-              <input class="time-input" type="time" name="break-end-{{.DayOfWeek}}" value="{{.BreakEnd}}"
-                     aria-label="{{.Name}} break ends at">
+              {{template "time-select" dict "name" (printf "break-end-%d" .DayOfWeek) "value" .BreakEnd "label" (printf "%s break ends at" .Name)}}
             </span>
           </span>
         </div>
@@ -164,10 +160,10 @@
                harder to find than one that was always there. */}}
           <div class="partday grid gap-1.5">
             <span class="label">Or just part of it</span>
-            <div class="flex flex-wrap items-center gap-2">
-              <input class="time-input" type="time" name="startTime" aria-label="Time off from">
+            <div class="time-pair">
+              {{template "time-select" dict "name" "startTime" "value" "" "label" "Time off from"}}
               <span class="day-sep">to</span>
-              <input class="time-input" type="time" name="endTime" aria-label="Time off until">
+              {{template "time-select" dict "name" "endTime" "value" "" "label" "Time off until"}}
             </div>
           </div>
 
@@ -228,10 +224,10 @@
 
           <div class="grid gap-1.5">
             <span class="label">Hours</span>
-            <div class="flex flex-wrap items-center gap-2">
-              <input class="time-input" type="time" name="startTime" required aria-label="Extra hours from">
+            <div class="time-pair">
+              {{template "time-select" dict "name" "startTime" "value" "" "label" "Extra hours from" "required" true}}
               <span class="day-sep">to</span>
-              <input class="time-input" type="time" name="endTime" required aria-label="Extra hours until">
+              {{template "time-select" dict "name" "endTime" "value" "" "label" "Extra hours until" "required" true}}
             </div>
           </div>
 
@@ -354,4 +350,23 @@
   </div>
 
 </section>
+{{end}}
+
+{{/*
+  A time picker.
+
+  Deliberately a <select>, not <input type="time">. Twenty-eight native
+  time inputs on one screen is a wall of "--:-- --" placeholders, spin
+  buttons and clock glyphs that look different in every browser and can
+  not be styled at all. A working day is not an arbitrary instant either:
+  nobody starts at 09:07, so a list is tidier and fewer keystrokes.
+*/}}
+{{define "time-select"}}
+<select class="time-select" name="{{.name}}" aria-label="{{.label}}"{{if .required}} required{{end}}>
+  <option value=""{{if not .value}} selected{{end}}>——:——</option>
+  {{$v := .value}}
+  {{range timeChoices}}
+  <option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>
+  {{end}}
+</select>
 {{end}}

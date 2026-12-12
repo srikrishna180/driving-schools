@@ -703,7 +703,7 @@ p { text-wrap: pretty; }
          auto track sized to the word "Hours" in one and to two time
          inputs in the other — and the headings sat over the wrong
          columns. */
-      grid-template-columns: 170px 296px 132px minmax(0, 1fr);
+      grid-template-columns: 150px 252px 116px minmax(0, 1fr);
     }
   }
 
@@ -736,18 +736,17 @@ p { text-wrap: pretty; }
   /* On a phone .time-input is w-full, which put "from", "to" and "until"
      on three lines each — seven days of that is a page you scroll for
      half a minute. Inside a row they share the line instead. */
-  .week-field > .time-input,
-  .break-field > .time-input {
+  .week-field > .time-select,
+  .break-field > .time-select {
     @apply w-auto min-w-0 flex-1;
-    flex-basis: 7rem;
+    flex-basis: 6rem;
   }
-  .week-field > select.time-input { @apply flex-none; }
   /* The break group is itself a flex child, so it has to be allowed to
      take the whole line before its two inputs can share it. */
   .break-field { @apply w-full flex-nowrap; }
   @media (min-width: 640px) {
-    .week-field > .time-input,
-    .break-field > .time-input { @apply flex-none; flex-basis: auto; }
+    .week-field > .time-select,
+    .break-field > .time-select { @apply flex-none; width: 6.75rem; }
     .break-field { @apply w-auto; }
   }
   .break-field { @apply flex min-w-0 flex-wrap items-center gap-2; }
@@ -774,4 +773,49 @@ p { text-wrap: pretty; }
   .secret-field {
     @apply w-full overflow-x-auto rounded-[10px] border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-ink-2;
   }
+}
+
+/*
+ * The time picker, and the measure of a settings screen.
+ */
+@layer components {
+  /* A <select> that reads as a field rather than as a dropdown: the
+     chevron is drawn here so it sits where the design wants it instead of
+     wherever the platform puts it, and so Chrome, Safari and Firefox
+     finally render the same control. */
+  .time-select {
+    @apply w-full min-w-0 appearance-none rounded-[10px] border border-line bg-surface
+           py-2 pl-3 pr-8 text-[13px] font-medium text-ink shadow-xs;
+    min-height: 38px;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238b817a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6.5 8 10.5l4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 15px 15px;
+  }
+  .time-select:focus {
+    @apply border-accent outline-none;
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+  /* An unset time is "——:——", and should not shout as loudly as a real
+     one. :has() on the select itself, so it follows the value. */
+  .time-select:has(option[value=""]:checked) { @apply text-ink-3; }
+
+  /* A from–to pair. The selects size to their content instead of each
+     taking a whole row, which is what w-full did to them outside the
+     week table. They share the line on a phone. */
+  .time-pair { @apply flex items-center gap-2; }
+  .time-pair > .time-select { @apply min-w-0 flex-1; }
+  @media (min-width: 640px) {
+    .time-pair > .time-select { @apply flex-none; width: 6.75rem; }
+  }
+
+  /* A settings screen is a form, and a form read across 1240px is a form
+     nobody reads. The lists and tables elsewhere want the full measure;
+     this one wants a column. */
+  .form-measure { @apply mx-auto w-full max-w-[1080px]; }
+
+  /* Side-by-side cards stop stretching to match each other. "No time off
+     booked" was floating in the middle of 200px of white because its card
+     had been pulled to the height of the taller one next to it. */
+  .cols { @apply items-start; }
 }

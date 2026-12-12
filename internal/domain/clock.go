@@ -305,3 +305,35 @@ func FromSQLStamp(stamp, tz string) string {
 	}
 	return stamp
 }
+
+// TimeChoice is one option in a time picker: the stored value and what a
+// person reads.
+type TimeChoice struct {
+	Value string // "09:15"
+	Label string // "9:15 AM"
+}
+
+// TimeChoices lists every quarter hour from 05:00 to 22:00.
+//
+// The browser's own <input type="time"> is what this replaces. On a screen
+// with twenty-eight of them it is a wall of "--:-- --" placeholders, spin
+// buttons and clock glyphs that differ between Chrome, Safari and Firefox,
+// and nothing can be styled. A working day is also not an arbitrary
+// instant: nobody starts at 09:07, so a list is both tidier and fewer
+// keystrokes than typing one.
+//
+// Quarter hours because a half-hour grid cannot express a 45-minute lesson
+// starting at 09:15, and a five-minute grid is 205 options to scroll.
+func TimeChoices() []TimeChoice {
+	const (
+		first = 5 * 60
+		last  = 22 * 60
+		step  = 15
+	)
+	out := make([]TimeChoice, 0, (last-first)/step+1)
+	for m := first; m <= last; m += step {
+		v := fmt.Sprintf("%02d:%02d", m/60, m%60)
+		out = append(out, TimeChoice{Value: v, Label: FormatTime(v)})
+	}
+	return out
+}

@@ -85,6 +85,9 @@ var funcs = template.FuncMap{
 		return strings.ToUpper(v[:1]) + strings.ReplaceAll(v[1:], "_", " ")
 	},
 
+	// Every quarter hour, for the time pickers.
+	"timeChoices": domain.TimeChoices,
+
 	"asset": assetURL,
 	"add":   func(a, b int) int { return a + b },
 	// dict builds a map so one template can be handed several values.
