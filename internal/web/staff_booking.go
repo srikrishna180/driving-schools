@@ -100,8 +100,8 @@ func (s *Server) buildNewBooking(r *http.Request, message, errMsg string) (newBo
 		}
 	}
 
-	services := make([]serviceView, 0, len(s.cfg.Services))
-	for _, svc := range s.cfg.Services {
+	services := make([]serviceView, 0, len(s.school().Services))
+	for _, svc := range s.school().Services {
 		services = append(services, serviceView{
 			Name:    svc.Name,
 			Minutes: svc.Minutes,
@@ -111,7 +111,7 @@ func (s *Server) buildNewBooking(r *http.Request, message, errMsg string) (newBo
 
 	minutes := services[0].Minutes
 	if v, err := strconv.Atoi(q.Get("minutes")); err == nil {
-		if _, ok := s.cfg.ServiceByMinutes(v); ok {
+		if _, ok := s.school().ServiceByMinutes(v); ok {
 			minutes = v
 		}
 	}
@@ -146,7 +146,7 @@ func (s *Server) buildNewBooking(r *http.Request, message, errMsg string) (newBo
 		Days:         cal.Days,
 		Date:         cal.Date,
 		Times:        cal.Times,
-		Price:        s.cfg.PriceForDuration(minutes, selected.HourlyRate),
+		Price:        s.school().PriceForDuration(minutes, selected.HourlyRate),
 		Message:      message,
 		Error:        errMsg,
 	}, nil
@@ -174,7 +174,7 @@ func (s *Server) handleCreateBooking(w http.ResponseWriter, r *http.Request) {
 	}
 	// Only a length this school sells: an arbitrary number would price at
 	// the hourly rate and quietly sell something nobody offers.
-	if _, ok := s.cfg.ServiceByMinutes(minutes); !ok {
+	if _, ok := s.school().ServiceByMinutes(minutes); !ok {
 		reject("Pick how long the lesson is.")
 		return
 	}
@@ -193,7 +193,7 @@ func (s *Server) handleCreateBooking(w http.ResponseWriter, r *http.Request) {
 	// NEVER from the form. The staff screen is still a client as far as
 	// pricing is concerned, and a posted price would be a way to book a
 	// two-hour lesson for a dollar.
-	price := s.cfg.PriceForDuration(minutes, rate)
+	price := s.school().PriceForDuration(minutes, rate)
 
 	p := booking.CreateParams{
 		TenantID:       st.TenantID,

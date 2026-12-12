@@ -23,7 +23,7 @@ type packagesView struct {
 // 404 when the deployment sells none, rather than an empty page: a plumber
 // has no packages and should not have a page saying so.
 func (s *Server) handlePackages(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.PackagesEnabled() {
+	if !s.school().PackagesEnabled() {
 		http.NotFound(w, r)
 		return
 	}
@@ -32,7 +32,7 @@ func (s *Server) handlePackages(w http.ResponseWriter, r *http.Request) {
 	view := packagesView{
 		Title:      "Packages",
 		SchoolName: schoolName,
-		Packages:   s.cfg.Packages,
+		Packages:   s.school().Packages,
 	}
 
 	if user, err := s.sessions.FromRequest(r); err == nil {
@@ -60,13 +60,13 @@ type buyView struct {
 // there would be nowhere to put it otherwise, and no way for a guest to
 // prove later that it was theirs.
 func (s *Server) handleBuyPackage(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.PackagesEnabled() {
+	if !s.school().PackagesEnabled() {
 		http.NotFound(w, r)
 		return
 	}
 
 	slug := r.PathValue("slug")
-	pkg, ok := s.cfg.PackageBySlug(slug)
+	pkg, ok := s.school().PackageBySlug(slug)
 	if !ok {
 		// A slug from a URL is not evidence a package exists.
 		http.NotFound(w, r)

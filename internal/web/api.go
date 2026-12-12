@@ -145,8 +145,8 @@ type packageResponse struct {
 }
 
 func (s *Server) handleAPIPackages(w http.ResponseWriter, r *http.Request) {
-	out := make([]packageResponse, 0, len(s.cfg.Packages))
-	for _, p := range s.cfg.Packages {
+	out := make([]packageResponse, 0, len(s.school().Packages))
+	for _, p := range s.school().Packages {
 		out = append(out, packageResponse{
 			Slug: p.Slug, Name: p.Name, Price: p.Price,
 			CreditValue: p.CreditValue, Saving: p.Saving(),
@@ -239,8 +239,8 @@ func (s *Server) handleAPIBookingOptions(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	services := make([]serviceResponse, 0, len(s.cfg.Services))
-	for _, svc := range s.cfg.Services {
+	services := make([]serviceResponse, 0, len(s.school().Services))
+	for _, svc := range s.school().Services {
 		services = append(services, serviceResponse{
 			Name: svc.Name, Minutes: svc.Minutes,
 			Price: config.PriceForService(svc, rate),
@@ -269,7 +269,7 @@ func (s *Server) handleAPIAvailability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	minutes, _ := strconv.Atoi(q.Get("minutes"))
-	if _, ok := s.cfg.ServiceByMinutes(minutes); !ok {
+	if _, ok := s.school().ServiceByMinutes(minutes); !ok {
 		apiFail(w, http.StatusBadRequest, "That isn't a lesson length we sell.", "minutes")
 		return
 	}

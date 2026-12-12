@@ -1,0 +1,284 @@
+{{define "catalogue"}}
+<section class="form-measure grid gap-5">
+  <header class="grid gap-1">
+    <h1 class="page-title">Lessons and packages</h1>
+    <p class="max-w-[70ch] text-[13.5px] text-ink-2">
+      What learners can buy. Changes take effect on the next booking —
+      lessons already booked keep the length and price they were sold at.
+    </p>
+  </header>
+
+  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+
+  {{/* Lesson lengths. Ordered, because this is the order the booking page
+       offers them in and the first one is the default. */}}
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Lesson lengths</span>
+      <span class="ml-auto text-[12.5px] text-ink-3">{{len .Services}} on sale</span>
+    </div>
+
+    <div class="divide-y divide-line">
+      {{range $i, $svc := .Services}}
+      {{if eq $.Editing $svc.ID}}
+        {{template "service-form" dict "Service" $svc "Cancel" "/catalogue"}}
+      {{else}}
+      <div class="shop-row">
+        <div class="shop-move">
+          {{template "move-buttons" dict "Intent" "move_service" "ID" $svc.ID "First" (eq $i 0) "Last" (eq $i (sub (len $.Services) 1))}}
+        </div>
+        <div class="min-w-0 grow">
+          <p class="flex flex-wrap items-baseline gap-2">
+            <strong class="text-[14px]">{{$svc.Name}}</strong>
+            <span class="pill">{{$svc.Minutes}} min</span>
+          </p>
+          {{if $svc.Description}}
+          <p class="mt-0.5 text-[12.5px] text-ink-2">{{$svc.Description}}</p>
+          {{end}}
+        </div>
+        <div class="shop-price">
+          {{if gt $svc.Price 0.0}}
+            <strong class="font-mono text-[14px] tabular">{{money $svc.Price}}</strong>
+            <span class="block text-[11.5px] text-ink-3">flat price</span>
+          {{else}}
+            <strong class="text-[13px] text-ink-2">Hourly rate</strong>
+            <span class="block text-[11.5px] text-ink-3">each instructor's own</span>
+          {{end}}
+        </div>
+        <div class="shop-actions">
+          <a class="btn btn-quiet" href="/catalogue?edit={{$svc.ID}}">Edit</a>
+          <form method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main">
+            <input type="hidden" name="intent" value="delete_service">
+            <input type="hidden" name="id" value="{{$svc.ID}}">
+            <input type="hidden" name="name" value="{{$svc.Name}}">
+            <button class="btn btn-danger" type="submit"
+                    hx-confirm="Stop offering {{$svc.Name}}? Lessons already booked are unaffected.">Remove</button>
+          </form>
+        </div>
+      </div>
+      {{end}}
+      {{end}}
+
+      {{if eq .Adding "service"}}
+        {{template "service-form" dict "Cancel" "/catalogue"}}
+      {{end}}
+    </div>
+
+    {{if ne .Adding "service"}}
+    <div class="card-foot">
+      <a class="btn btn-quiet" href="/catalogue?add=service">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add a lesson length
+      </a>
+    </div>
+    {{end}}
+  </div>
+
+  {{/* Packages. Removing the last one switches the whole feature off, which
+       the empty state says rather than leaving the owner wondering. */}}
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Packages</span>
+      <span class="ml-auto text-[12.5px] text-ink-3">{{len .Packages}} on sale</span>
+    </div>
+
+    <div class="divide-y divide-line">
+      {{range $i, $pkg := .Packages}}
+      {{if eq $.Editing $pkg.ID}}
+        {{template "package-form" dict "Package" $pkg "Cancel" "/catalogue"}}
+      {{else}}
+      <div class="shop-row">
+        <div class="shop-move">
+          {{template "move-buttons" dict "Intent" "move_package" "ID" $pkg.ID "First" (eq $i 0) "Last" (eq $i (sub (len $.Packages) 1))}}
+        </div>
+        <div class="min-w-0 grow">
+          <p class="flex flex-wrap items-baseline gap-2">
+            <strong class="text-[14px]">{{$pkg.Name}}</strong>
+            {{if gt $pkg.Saving 0.0}}
+            <span class="pill pill-good">saves {{money $pkg.Saving}}</span>
+            {{end}}
+          </p>
+          {{if $pkg.Blurb}}<p class="mt-0.5 text-[12.5px] text-ink-2">{{$pkg.Blurb}}</p>{{end}}
+          <p class="mt-1 text-[11.5px] text-ink-3">/packages/{{$pkg.Slug}}</p>
+        </div>
+        <div class="shop-price">
+          <strong class="font-mono text-[14px] tabular">{{money $pkg.Price}}</strong>
+          <span class="block text-[11.5px] text-ink-3">{{money $pkg.CreditValue}} credit</span>
+        </div>
+        <div class="shop-actions">
+          <a class="btn btn-quiet" href="/catalogue?edit={{$pkg.ID}}">Edit</a>
+          <form method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main">
+            <input type="hidden" name="intent" value="delete_package">
+            <input type="hidden" name="id" value="{{$pkg.ID}}">
+            <input type="hidden" name="name" value="{{$pkg.Name}}">
+            <button class="btn btn-danger" type="submit"
+                    hx-confirm="Take {{$pkg.Name}} off sale? Credit people have already bought is untouched.">Remove</button>
+          </form>
+        </div>
+      </div>
+      {{end}}
+      {{end}}
+
+      {{if eq .Adding "package"}}
+        {{template "package-form" dict "Cancel" "/catalogue"}}
+      {{end}}
+
+      {{if and (not .Packages) (ne .Adding "package")}}
+      <div class="px-[18px] py-8 text-center">
+        <p class="text-[13.5px] font-semibold">No packages on sale</p>
+        <p class="mx-auto mt-1 max-w-[46ch] text-[12.5px] text-ink-2">
+          Packages are optional. With none, the catalogue page and every link
+          to it disappear from the site.
+        </p>
+      </div>
+      {{end}}
+    </div>
+
+    {{if ne .Adding "package"}}
+    <div class="card-foot">
+      <a class="btn btn-quiet" href="/catalogue?add=package">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Add a package
+      </a>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}
+
+{{/* Up and down rather than a drag handle: this list is four items long,
+     and a drag target that small is a worse experience on the phone most
+     of this app is read on. */}}
+{{define "move-buttons"}}
+<form method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main" class="grid gap-1">
+  <input type="hidden" name="intent" value="{{.Intent}}">
+  <input type="hidden" name="id" value="{{.ID}}">
+  <button class="shop-arrow" type="submit" name="dir" value="up"
+          aria-label="Move up"{{if .First}} disabled{{end}}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+  </button>
+  <button class="shop-arrow" type="submit" name="dir" value="down"
+          aria-label="Move down"{{if .Last}} disabled{{end}}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+</form>
+{{end}}
+
+{{define "service-form"}}
+<form class="shop-form" method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main">
+  <input type="hidden" name="intent" value="service">
+  <input type="hidden" name="id" value="{{with .Service}}{{.ID}}{{end}}">
+
+  <p class="text-[13px] font-semibold">
+    {{if .Service}}Edit lesson length{{else}}New lesson length{{end}}
+  </p>
+
+  <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_140px]">
+    <div class="field">
+      <label class="label">Name</label>
+      <input class="input" name="name" required autofocus
+             placeholder="1 hour lesson" value="{{with .Service}}{{.Name}}{{end}}">
+    </div>
+    <div class="field">
+      <label class="label">Minutes</label>
+      <input class="input" name="minutes" inputmode="numeric" required
+             placeholder="60" value="{{with .Service}}{{.Minutes}}{{end}}">
+    </div>
+    <div class="field">
+      <label class="label">Flat price</label>
+      <span class="money-field w-full">
+        <span class="money-sign" aria-hidden="true">$</span>
+        <input class="money-amount w-full" name="price" inputmode="decimal"
+               placeholder="0.00"
+               value="{{with .Service}}{{if gt .Price 0.0}}{{printf "%.2f" .Price}}{{end}}{{end}}">
+      </span>
+      <span class="hint">Blank uses each instructor's hourly rate.</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="label">Description</label>
+    <input class="input" name="description" placeholder="Optional line under the name"
+           value="{{with .Service}}{{.Description}}{{end}}">
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    <button class="btn" type="submit">{{if .Service}}Save{{else}}Add it{{end}}</button>
+    <a class="btn btn-quiet" href="{{.Cancel}}">Cancel</a>
+  </div>
+</form>
+{{end}}
+
+{{define "package-form"}}
+<form class="shop-form" method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main">
+  <input type="hidden" name="intent" value="package">
+  <input type="hidden" name="id" value="{{with .Package}}{{.ID}}{{end}}">
+
+  <p class="text-[13px] font-semibold">
+    {{if .Package}}Edit package{{else}}New package{{end}}
+  </p>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="field">
+      <label class="label">Name</label>
+      <input class="input" name="name" required autofocus
+             placeholder="Gold Package" value="{{with .Package}}{{.Name}}{{end}}">
+    </div>
+    <div class="field">
+      <label class="label">Web address</label>
+      <input class="input" name="slug" placeholder="gold-package"
+             value="{{with .Package}}{{.Slug}}{{end}}">
+      <span class="hint">Blank builds one from the name. It must match the marketing site's link.</span>
+    </div>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class="field">
+      <label class="label">They pay</label>
+      <span class="money-field w-full">
+        <span class="money-sign" aria-hidden="true">$</span>
+        <input class="money-amount w-full" name="price" inputmode="decimal" required
+               value="{{with .Package}}{{printf "%.2f" .Price}}{{end}}">
+      </span>
+    </div>
+    <div class="field">
+      <label class="label">Credit they get</label>
+      <span class="money-field w-full">
+        <span class="money-sign" aria-hidden="true">$</span>
+        <input class="money-amount w-full" name="creditValue" inputmode="decimal" required
+               value="{{with .Package}}{{printf "%.2f" .CreditValue}}{{end}}">
+      </span>
+      <span class="hint">The gap between the two is the discount the page advertises.</span>
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="label">One-line blurb</label>
+    <input class="input" name="blurb" placeholder="Ten hours of lessons, at a discount."
+           value="{{with .Package}}{{.Blurb}}{{end}}">
+  </div>
+
+  <div class="field">
+    <label class="label">What's included</label>
+    <textarea class="input" name="includes" rows="4"
+      placeholder="One per line">{{with .Package}}{{join .Includes "\n"}}{{end}}</textarea>
+    <span class="hint">One bullet a line.</span>
+  </div>
+
+  <div class="field">
+    <label class="label">Small print</label>
+    <input class="input" name="note" placeholder="Optional — expiry, exclusions"
+           value="{{with .Package}}{{.Note}}{{end}}">
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    <button class="btn" type="submit">{{if .Package}}Save{{else}}Add it{{end}}</button>
+    <a class="btn btn-quiet" href="{{.Cancel}}">Cancel</a>
+  </div>
+</form>
+{{end}}

@@ -90,6 +90,10 @@ var funcs = template.FuncMap{
 
 	"asset": assetURL,
 	"add":   func(a, b int) int { return a + b },
+	"sub":   func(a, b int) int { return a - b },
+	// join puts a package's bullet list back into the one-per-line block
+	// the owner's textarea edits.
+	"join": strings.Join,
 	// dict builds a map so one template can be handed several values.
 	// Go templates pass a single argument, and the alternative — repeating
 	// the action markup once per layout — is how a card and a table end up

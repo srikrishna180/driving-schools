@@ -157,8 +157,8 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 		})
 	}
 
-	services := make([]serviceView, 0, len(s.cfg.Services))
-	for _, svc := range s.cfg.Services {
+	services := make([]serviceView, 0, len(s.school().Services))
+	for _, svc := range s.school().Services {
 		services = append(services, serviceView{
 			Name:    svc.Name,
 			Minutes: svc.Minutes,
@@ -171,7 +171,7 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 		// Only a length this school actually sells. An arbitrary number from
 		// the query string would price at the hourly rate and quietly sell
 		// something nobody offers.
-		if _, ok := s.cfg.ServiceByMinutes(v); ok {
+		if _, ok := s.school().ServiceByMinutes(v); ok {
 			minutes = v
 		}
 	}

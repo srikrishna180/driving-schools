@@ -70,6 +70,9 @@ type Server struct {
 	// chose, so it is a way to flood somebody's inbox without a limit.
 	resetLimiter   *limiter
 	contactLimiter *limiter
+	// catalogue caches what the school sells, which moved out of cfg and
+	// into the database so the owner can change it.
+	catalogue catalogueCache
 	// Now is injectable: half the behaviour here depends on the time, and a
 	// test that uses the real clock is a test that fails one day a year.
 	Now func() time.Time
@@ -234,6 +237,8 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// Taking a booking over the phone. Staff, not owner: an instructor
 	// answering their own phone books their own diary.
 	// Owner-only: this page names every colleague's rate and email.
+	mux.HandleFunc("GET /catalogue", s.requireOwner(s.handleCatalogue))
+	mux.HandleFunc("POST /catalogue", s.requireOwner(s.handleCatalogueSave))
 	mux.HandleFunc("GET /settings", s.requireOwner(s.handleSettings))
 	mux.HandleFunc("POST /settings", s.requireOwner(s.handleSettingsSave))
 	mux.HandleFunc("GET /bookings/new", s.requireStaff(s.handleNewBooking))

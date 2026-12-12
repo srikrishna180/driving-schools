@@ -82,7 +82,7 @@ func (s *Server) buildAvailabilityView(st Staff, base availabilityView) (availab
 	base.FeedURL = s.appURL + "/calendar/" + st.InstructorID + ".ics?token=" +
 		calendar.SignToken(s.secret, st.InstructorID)
 
-	for _, svc := range s.cfg.Services {
+	for _, svc := range s.school().Services {
 		base.SlotLengths = append(base.SlotLengths, svc.Minutes)
 	}
 
@@ -309,7 +309,14 @@ func (s *Server) handleAvailabilitySave(w http.ResponseWriter, r *http.Request) 
 		}
 
 	case "add_extra":
-		slot := s.cfg.Services[0].Minutes
+		// The shortest lesson decides the grid these extra hours are cut
+		// into. Guarded because the catalogue is owner-editable now and a
+		// school mid-onboarding has nothing in it yet; an index straight
+		// into the slice would panic on that one request.
+		slot := 60
+		if svcs := s.school().Services; len(svcs) > 0 {
+			slot = svcs[0].Minutes
+		}
 		dates, err := schedule.AddExtraHours(s.db, actor, schedule.ExtraHoursInput{
 			InstructorID: target,
 			Date:         r.FormValue("date"),

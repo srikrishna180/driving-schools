@@ -24,7 +24,7 @@ func (s *Server) indexablePaths() []string {
 		"/service-areas", "/videos", "/contact", "/instructors",
 		"/terms", "/privacy",
 	}
-	for _, p := range s.cfg.Packages {
+	for _, p := range s.school().Packages {
 		paths = append(paths, "/packages/"+p.Slug)
 	}
 	return paths

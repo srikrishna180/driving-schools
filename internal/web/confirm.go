@@ -84,7 +84,7 @@ func (s *Server) buildConfirmView(r *http.Request) (confirmView, error) {
 	}
 
 	minutes, _ := strconv.Atoi(q.Get("minutes"))
-	svc, ok := s.cfg.ServiceByMinutes(minutes)
+	svc, ok := s.school().ServiceByMinutes(minutes)
 	if !ok || start == "" {
 		return confirmView{}, errBadRequest
 	}

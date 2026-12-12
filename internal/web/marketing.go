@@ -175,7 +175,7 @@ func (s *Server) schema() string {
 		}
 	}
 	offers := []any{}
-	for _, p := range s.cfg.Packages {
+	for _, p := range s.school().Packages {
 		offers = append(offers, map[string]any{
 			"@type": "Offer",
 			"price": p.Price, "priceCurrency": "AUD",
@@ -226,11 +226,11 @@ func (s *Server) handleSiteHome(w http.ResponseWriter, r *http.Request) {
 		{"automatic-silver-package", "Best value"},
 		{"automatic-test-day-package", ""},
 	} {
-		if pkg, ok := s.cfg.PackageBySlug(want.slug); ok {
+		if pkg, ok := s.school().PackageBySlug(want.slug); ok {
 			p.Featured = append(p.Featured, card(pkg, want.badge))
 		}
 	}
-	if pkg, ok := s.cfg.PackageBySlug("automatic-grand-master-package"); ok {
+	if pkg, ok := s.school().PackageBySlug("automatic-grand-master-package"); ok {
 		c := card(pkg, "")
 		p.Headline = &c
 	}
@@ -265,11 +265,11 @@ func (s *Server) lessonPrices() []lessonPrice {
 		return nil
 	}
 
-	out := make([]lessonPrice, 0, len(s.cfg.Services))
-	for _, svc := range s.cfg.Services {
+	out := make([]lessonPrice, 0, len(s.school().Services))
+	for _, svc := range s.school().Services {
 		out = append(out, lessonPrice{
 			Name:  svc.Name,
-			Price: s.cfg.PriceForDuration(svc.Minutes, low),
+			Price: s.school().PriceForDuration(svc.Minutes, low),
 			From:  svc.Price == 0 && high > low,
 		})
 	}
@@ -285,7 +285,7 @@ func (s *Server) handleSiteLessons(w http.ResponseWriter, r *http.Request) {
 	// figures and had already drifted: it advertised a "5 Lesson Pack" at
 	// $325 beside lessons it priced separately.
 	p.Prices = s.lessonPrices()
-	p.Packages = s.cfg.Packages
+	p.Packages = s.school().Packages
 	s.renderSite(w, r, p)
 }
 
