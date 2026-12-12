@@ -1,34 +1,94 @@
+{{/*
+  One learner.
+
+  The history is the page. Three wide tiles over a single thin row of
+  "Upcoming" is what it used to be, which on a 1440px screen put four
+  numbers across the top and left the thing somebody actually opened this
+  for — what happened last lesson — as an afterthought underneath.
+
+  So: lessons take the main column, and the figures and contact details
+  move to a side rail that stays put while the history scrolls.
+*/}}
 {{define "client-detail"}}
-<section class="stack">
+<div class="grid gap-6">
 
-  <div>
-    <a class="muted" href="/clients">‹ All learners</a>
-    <h1 class="page-title">{{.Name}}</h1>
-    <p class="muted">
-      {{if .Email}}<a href="mailto:{{.Email}}">{{.Email}}</a>{{end}}
-      {{if .Phone}}· <a href="tel:{{.Phone}}">{{.Phone}}</a>{{end}}
-      {{if .Guest}}· <span class="pill">Guest</span>{{end}}
-    </p>
-    {{if .Address}}<p class="muted">{{.Address}}</p>{{end}}
+  <header class="grid gap-3">
+    <a class="inline-flex w-fit items-center gap-1 text-[13px] font-medium text-ink-3 no-underline transition-colors hover:text-ink" href="/clients">
+      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      All learners
+    </a>
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <h1 class="page-title">{{.Name}}</h1>
+        {{if .Guest}}<span class="pill">Guest</span>{{end}}
+      </div>
+      <a class="btn" href="/bookings/new?client={{.ClientID}}">
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Take a booking
+      </a>
+    </div>
+  </header>
+
+  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+
+    {{/* Main column: what happened, and what is next. Second in source
+         order so that on a phone the balance and the phone number come
+         first — the usual reason to open a learner on a phone is to ring
+         them, and below three years of history nobody scrolls that far.
+         Placed back on the left from lg up. */}}
+    <div id="client-lessons" class="grid gap-5 lg:col-start-1 lg:row-start-1">{{template "client-lessons" .}}</div>
+
+    {{/* Side rail. Sticky from lg up — scrolling three years of lessons
+         should not take the balance and the phone number off screen. */}}
+    <aside class="order-first grid gap-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6">
+      <div class="card card-body grid gap-4">
+        <div>
+          <p class="label">Account credit</p>
+          <p class="mt-1 font-mono text-[26px] font-semibold leading-none tracking-tight tabular{{if gt .Credit 0.0}} text-good{{end}}">{{money .Credit}}</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3 border-t border-line pt-3.5">
+          <div>
+            <p class="label">Lessons taken</p>
+            <p class="mt-1 font-mono text-[19px] font-semibold leading-none tabular">{{.Taken}}</p>
+          </div>
+          <div>
+            <p class="label">Upcoming</p>
+            <p class="mt-1 font-mono text-[19px] font-semibold leading-none tabular">{{len .Upcoming}}</p>
+          </div>
+        </div>
+      </div>
+
+      {{/* Tappable, because the most common reason to open a learner is to
+           ring them about today. */}}
+      <div class="card">
+        <div class="card-head"><span class="card-title">Contact</span></div>
+        <div class="grid divide-y divide-line">
+          {{if .Email}}
+          <a class="flex items-start gap-2.5 px-[18px] py-3 text-[13px] text-ink-2 no-underline transition-colors hover:bg-surface-2 hover:text-ink" href="mailto:{{.Email}}">
+            <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <span class="min-w-0 break-words">{{.Email}}</span>
+          </a>
+          {{end}}
+          {{if .Phone}}
+          <a class="flex items-start gap-2.5 px-[18px] py-3 text-[13px] text-ink-2 no-underline transition-colors hover:bg-surface-2 hover:text-ink" href="tel:{{.Phone}}">
+            <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 5.2 2 2 0 0 1 5 3z"/></svg>
+            <span class="min-w-0 break-words">{{.Phone}}</span>
+          </a>
+          {{end}}
+          {{if .Address}}
+          <div class="flex items-start gap-2.5 px-[18px] py-3 text-[13px] text-ink-2">
+            <svg class="mt-0.5 h-4 w-4 shrink-0 text-ink-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span class="min-w-0 break-words">{{.Address}}</span>
+          </div>
+          {{end}}
+          {{if and (not .Email) (not .Phone) (not .Address)}}
+          <p class="px-[18px] py-3 text-[13px] text-ink-3">No contact details on file.</p>
+          {{end}}
+        </div>
+      </div>
+    </aside>
   </div>
-
-  <div class="cols-3">
-    <div class="card card-body">
-      <p class="label">Credit</p>
-      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{money .Credit}}</p>
-    </div>
-    <div class="card card-body">
-      <p class="label">Lessons</p>
-      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{len .Past}}</p>
-    </div>
-    <div class="card card-body">
-      <p class="label">Upcoming</p>
-      <p class="tabular" style="font-size:22px;font-weight:600;margin:4px 0 0">{{len .Upcoming}}</p>
-    </div>
-  </div>
-
-  <div id="client-lessons">{{template "client-lessons" .}}</div>
-</section>
+</div>
 {{end}}
 
 {{define "client-lessons"}}
@@ -36,62 +96,83 @@
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
   {{if .Upcoming}}
-  <h2 class="section-title">Upcoming</h2>
-  <div class="card rows">
-    {{range .Upcoming}}
-    <div class="row">
-      <span class="grow">
-        <strong>{{formatDateTime .StartTime}}</strong><br>
-        <span class="muted">{{.Instructor}}{{if .Address}} · {{.Address}}{{end}}</span>
-      </span>
-      <span class="muted tabular">{{money .Price}}</span>
+  <section class="grid gap-2.5">
+    <h2 class="section-title">Upcoming</h2>
+    <div class="card rows">
+      {{range .Upcoming}}
+      <div class="row items-start">
+        <span class="grow">
+          <strong class="text-[14px]">{{formatDateTime .StartTime}}</strong>
+          <span class="mt-0.5 block text-[12.5px] text-ink-2">{{.Instructor}}{{if .Address}} · {{.Address}}{{end}}</span>
+        </span>
+        <span class="font-mono text-[13px] font-semibold tabular">{{money .Price}}</span>
+      </div>
+      {{end}}
     </div>
-    {{end}}
-  </div>
+  </section>
   {{end}}
 
-  <h2 class="section-title">History</h2>
-  {{if not .Past}}
-    <p class="muted">No lessons yet.</p>
-  {{else}}
-  <div class="stack-sm">
-    {{range .Past}}
-    <div class="card">
-      <div class="card-head">
-        <span class="card-title">{{formatDateTime .StartTime}}</span>
-        <span class="pill{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
-        <span class="muted">{{.Instructor}}</span>
-        <span class="muted tabular" style="margin-left:auto">{{money .Price}}</span>
-      </div>
+  <section class="grid gap-2.5">
+    <div class="flex items-baseline gap-2">
+      <h2 class="section-title">History</h2>
+      {{if .Past}}<span class="text-[12px] text-ink-3">{{len .Past}} lesson{{if ne (len .Past) 1}}s{{end}}</span>{{end}}
+    </div>
 
-      <div class="card-body stack-sm">
-        {{/*
-          The note for this appointment. Staff-only: no customer-facing
-          route selects from booking_notes, because a note is written for
-          whoever sees this person next.
-        */}}
-        {{if .Mine}}
-        <form hx-post="/bookings/{{.ID}}/note" hx-target="#client-lessons" hx-swap="innerHTML" class="stack-sm">
-          <label class="label" for="note-{{.ID}}">Lesson note</label>
-          <textarea class="input" id="note-{{.ID}}" name="note" rows="3"
-                    placeholder="What happened, and what to work on next time.">{{with .Note}}{{.Body}}{{end}}</textarea>
-          <div class="actions">
-            <button class="btn btn-quiet" type="submit">Save note</button>
-            {{with .Note}}
-            <span class="muted">{{.Author}} · {{.WrittenAt}}{{if .Edited}} (edited){{end}}</span>
-            {{end}}
-          </div>
-        </form>
-        {{else if .Note}}
-          <p class="label">Lesson note</p>
-          <p style="margin:0;white-space:pre-wrap">{{.Note.Body}}</p>
-          <p class="muted">{{.Note.Author}} · {{.Note.WrittenAt}}{{if .Note.Edited}} (edited){{end}}</p>
-        {{else}}
-          <p class="muted">No note for this lesson.</p>
-        {{end}}
+    {{if not .Past}}
+      <div class="rounded-2xl border border-dashed border-line-firm bg-surface px-6 py-10 text-center">
+        <p class="font-head text-[15px] font-semibold">No lessons yet</p>
+        <p class="mx-auto mt-1 max-w-xs text-[13px] text-ink-2">
+          Once they have had their first lesson it will appear here, with the note whoever taught it wrote afterwards.
+        </p>
       </div>
+    {{else}}
+    {{/* Newest first, and each one a card of its own: the note is the
+         content, and a dense row cannot hold three lines of handwriting. */}}
+    <div class="grid gap-3">
+      {{range .Past}}
+      <article class="card">
+        <div class="card-head">
+          <span class="card-title">{{formatDateTime .StartTime}}</span>
+          <span class="pill{{if eq .Status "completed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{else if eq .Status "cancelled"}} pill-bad{{end}}">{{status .Status}}</span>
+          <span class="text-[12.5px] text-ink-2">{{.Instructor}}</span>
+          <span class="ml-auto font-mono text-[13px] font-semibold text-ink-2 tabular">{{money .Price}}</span>
+        </div>
+
+        <div class="card-body">
+          {{/*
+            The note for this appointment. Staff-only: no customer-facing
+            route selects from booking_notes, because a note is written for
+            whoever sees this person next.
+
+            A cancelled lesson gets no note box. Nothing happened to write
+            about, and an empty textarea on every cancellation buried the
+            lessons that do have a note under a column of blank forms.
+          */}}
+          {{if eq .Status "cancelled"}}
+            <p class="text-[13px] text-ink-3">Cancelled — this lesson did not run.</p>
+          {{else if .Mine}}
+          <form hx-post="/bookings/{{.ID}}/note" hx-target="#client-lessons" hx-swap="innerHTML" class="grid gap-2">
+            <label class="label" for="note-{{.ID}}">Lesson note</label>
+            <textarea class="input" id="note-{{.ID}}" name="note" rows="3"
+                      placeholder="What happened, and what to work on next time.">{{with .Note}}{{.Body}}{{end}}</textarea>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <button class="btn btn-quiet" type="submit">Save note</button>
+              {{with .Note}}
+              <span class="text-[12px] text-ink-3">{{.Author}} · {{formatStamp .WrittenAt}}{{if .Edited}} (edited){{end}}</span>
+              {{end}}
+            </div>
+          </form>
+          {{else if .Note}}
+            <p class="label">Lesson note</p>
+            <p class="mt-1.5 whitespace-pre-wrap text-[13.5px] leading-relaxed text-ink">{{.Note.Body}}</p>
+            <p class="mt-2 text-[12px] text-ink-3">{{.Note.Author}} · {{formatStamp .Note.WrittenAt}}{{if .Note.Edited}} (edited){{end}}</p>
+          {{else}}
+            <p class="text-[13px] text-ink-3">No note for this lesson.</p>
+          {{end}}
+        </div>
+      </article>
+      {{end}}
     </div>
     {{end}}
-  </div>
-  {{end}}
+  </section>
 {{end}}

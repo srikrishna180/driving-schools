@@ -158,3 +158,100 @@ func TestNotesNeverReachACustomerFacingPage(t *testing.T) {
 		}
 	}
 }
+
+// "Lessons taken" counted every past row, cancellations and no-shows
+// included, so a learner who had booked five lessons and attended three was
+// told they had taken five. That figure gets quoted back at you.
+func TestLessonsTakenExcludesWhatNeverHappened(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+	id, clientID := seedBooking(t, s, "user2@user2.com", -5)
+	s.db.Exec(`UPDATE bookings SET status = 'completed' WHERE id = ?`, id)
+
+	var tenantID, instructorID string
+	s.db.QueryRow(`SELECT tenant_id, instructor_id FROM bookings WHERE id = ?`, id).
+		Scan(&tenantID, &instructorID)
+	for _, dead := range []struct{ id, status string }{
+		{"gone-cancelled", "cancelled"},
+		{"gone-noshow", "no_show"},
+	} {
+		if _, err := s.db.Exec(`
+			INSERT INTO bookings (id, tenant_id, client_id, instructor_id,
+			                      start_time, end_time, price, status)
+			VALUES (?, ?, ?, ?, '2020-01-01T10:00', '2020-01-01T11:00', 70, ?)`,
+			dead.id, tenantID, clientID, instructorID, dead.status); err != nil {
+			t.Fatalf("seeding %s: %v", dead.status, err)
+		}
+		t.Cleanup(func() { s.db.Exec("DELETE FROM bookings WHERE id = ?", dead.id) })
+	}
+
+	r := httptest.NewRequest("GET", "/clients/"+clientID, nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+
+	if !strings.Contains(body, "3 lessons") {
+		t.Fatalf("expected all three past lessons in the history")
+	}
+	taken := strings.Index(body, "Lessons taken")
+	if taken < 0 {
+		t.Fatal("no lessons-taken figure on the page")
+	}
+	figure := body[taken : taken+400]
+	if !strings.Contains(figure, ">1<") {
+		t.Errorf("lessons taken is not 1: a cancellation and a no-show are not lessons taken\n%s", figure)
+	}
+}
+
+// A cancelled lesson gets no note box: nothing happened to write about, and
+// an empty textarea on every cancellation buries the notes that exist.
+func TestACancelledLessonOffersNoNote(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+	id, clientID := seedBooking(t, s, "user2@user2.com", -3)
+	s.db.Exec(`UPDATE bookings SET status = 'cancelled' WHERE id = ?`, id)
+
+	r := httptest.NewRequest("GET", "/clients/"+clientID, nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+
+	if strings.Contains(body, `id="note-`+id+`"`) {
+		t.Error("a cancelled lesson is offering a lesson note box")
+	}
+	if !strings.Contains(body, "this lesson did not run") {
+		t.Error("a cancelled lesson says nothing about why it has no note")
+	}
+}
+
+// The note's timestamp is a SQLite CURRENT_TIMESTAMP — "2026-12-12
+// 01:35:59" — and was rendered raw, which put a log line under every note.
+func TestANotesTimestampIsADateNotALogLine(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+	id, clientID := seedBooking(t, s, "user2@user2.com", -4)
+	s.db.Exec(`UPDATE bookings SET status = 'completed' WHERE id = ?`, id)
+
+	note := httptest.NewRequest("POST", "/bookings/"+id+"/note",
+		strings.NewReader("note=Hill+starts+next+time"))
+	note.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	note.AddCookie(cookie)
+	h.ServeHTTP(httptest.NewRecorder(), note)
+	t.Cleanup(func() { s.db.Exec("DELETE FROM booking_notes WHERE booking_id = ?", id) })
+
+	r := httptest.NewRequest("GET", "/clients/"+clientID, nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	var stamp string
+	s.db.QueryRow(`SELECT created_at FROM booking_notes WHERE booking_id = ?`, id).Scan(&stamp)
+	if stamp == "" {
+		t.Fatal("the note was not written")
+	}
+	if strings.Contains(w.Body.String(), stamp) {
+		t.Errorf("the raw stamp %q is on the page; it should be a formatted date", stamp)
+	}
+}

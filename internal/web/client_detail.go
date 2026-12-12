@@ -59,6 +59,11 @@ type clientDetailView struct {
 
 	Upcoming []clientLesson
 	Past     []clientLesson
+	// Taken is lessons that actually happened. len(Past) is not the same
+	// number: it includes the ones they cancelled and the ones they did
+	// not turn up to, and billing a learner "5 lessons taken" when two of
+	// them never ran is the kind of figure somebody quotes back at you.
+	Taken int
 
 	Message string
 	Error   string
@@ -118,6 +123,9 @@ func (s *Server) buildClientDetail(r *http.Request, clientID, message, errMsg st
 			v.Upcoming = append(v.Upcoming, l)
 		} else {
 			v.Past = append(v.Past, l)
+			if l.Status == "completed" || l.Status == "confirmed" {
+				v.Taken++
+			}
 		}
 	}
 	return v, http.StatusOK, nil

@@ -71,6 +71,20 @@ var funcs = template.FuncMap{
 		}
 		return strings.Repeat("★", n) + strings.Repeat("☆", 5-n)
 	},
+	// A stored status as a person would say it. The column holds
+	// "no_show", and rendering it raw put an underscore on screen beside
+	// properly written English — small, but it is the kind of thing that
+	// makes software look like somebody's database.
+	"status": func(v string) string {
+		switch v {
+		case "no_show":
+			return "No show"
+		case "":
+			return ""
+		}
+		return strings.ToUpper(v[:1]) + strings.ReplaceAll(v[1:], "_", " ")
+	},
+
 	"asset": assetURL,
 	"add":   func(a, b int) int { return a + b },
 	// dict builds a map so one template can be handed several values.
