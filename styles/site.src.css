@@ -673,3 +673,105 @@ p { text-wrap: pretty; }
     transition: none !important;
   }
 }
+
+/*
+ * The working week.
+ *
+ * Seven rows of five controls with no column headings, every field the
+ * same shape, and the days you do not work looking exactly as live as the
+ * days you do. It read as a wall of boxes because that is what it was.
+ *
+ * It is a table now, in the sense that matters: one labelled column per
+ * question (when do you start, how long is a lesson, when is lunch), the
+ * headings stated once at the top rather than guessed at per row, and the
+ * days that are switched off visibly switched off. Below lg it stacks into
+ * labelled fields, because a table in 460px is not a table.
+ */
+@layer components {
+  .week-grid {
+    @apply grid items-center gap-x-4 gap-y-2;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Deliberately no two-column step between the phone layout and the
+     table. I tried one at 640 and it was worse: at 768 the sidebar takes
+     244px, so half of what is left is about 210px — narrower than the two
+     time inputs a row needs, and "09:00 to 17:00" broke across two lines.
+     Taller and readable beats shorter and broken. */
+  @media (min-width: 1024px) {
+    .week-grid {
+      /* Fixed tracks, not auto. The headings are their own grid, so an
+         auto track sized to the word "Hours" in one and to two time
+         inputs in the other — and the headings sat over the wrong
+         columns. */
+      grid-template-columns: 170px 296px 132px minmax(0, 1fr);
+    }
+  }
+
+  .week-head {
+    @apply hidden border-b border-line px-[18px] pb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3 lg:grid;
+  }
+  .week-row {
+    @apply border-b border-line px-[18px] py-3.5 last:border-b-0;
+  }
+  /* The row's own heading on a phone, where the column headings are gone.
+     Hidden from lg up: the grid says it once at the top instead. */
+  .week-tag {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3 lg:hidden;
+  }
+
+  .day-toggle {
+    @apply flex items-center gap-2.5 text-[14px] font-semibold;
+  }
+
+  /* A day that is not worked keeps its controls — the hours are still
+     there when it is switched back on — but stops competing for
+     attention. Same for the break times before the break is ticked: they
+     were four live-looking fields on every row that did nothing. */
+  .week-row:has(.day-tick:not(:checked)) .week-field,
+  .week-row:has(.break-tick:not(:checked)) .break-field {
+    @apply opacity-40;
+  }
+
+  .week-field { @apply flex min-w-0 flex-wrap items-center gap-2; }
+  /* On a phone .time-input is w-full, which put "from", "to" and "until"
+     on three lines each — seven days of that is a page you scroll for
+     half a minute. Inside a row they share the line instead. */
+  .week-field > .time-input,
+  .break-field > .time-input {
+    @apply w-auto min-w-0 flex-1;
+    flex-basis: 7rem;
+  }
+  .week-field > select.time-input { @apply flex-none; }
+  /* The break group is itself a flex child, so it has to be allowed to
+     take the whole line before its two inputs can share it. */
+  .break-field { @apply w-full flex-nowrap; }
+  @media (min-width: 640px) {
+    .week-field > .time-input,
+    .break-field > .time-input { @apply flex-none; flex-basis: auto; }
+    .break-field { @apply w-auto; }
+  }
+  .break-field { @apply flex min-w-0 flex-wrap items-center gap-2; }
+
+  /* A field group's label and its control, for the stacked layouts. */
+  .stack-field { @apply grid gap-1.5; }
+
+  /* "Off the whole day" is ticked by default, which makes the two time
+     fields under it do nothing — and they looked exactly as live as the
+     date fields above them. Dimmed while the tick is on, rather than
+     hidden: a field that appears from nowhere is harder to find than one
+     that was always there. */
+  form:has(.allday-tick:checked) .partday { @apply opacity-40; }
+
+  /* The card's own footer: the primary action and the sentence that
+     explains it, on one line instead of stacked with the hint orphaned
+     below the button. */
+  .card-foot {
+    @apply flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-3 px-[18px] py-3.5;
+  }
+
+  /* A long opaque string — a calendar feed address — that has to be
+     selectable but must not set the width of the card it is in. */
+  .secret-field {
+    @apply w-full overflow-x-auto rounded-[10px] border border-line bg-surface-2 px-3 py-2.5 font-mono text-[12px] text-ink-2;
+  }
+}
