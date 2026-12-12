@@ -227,3 +227,100 @@ func newToken() (string, error) {
 	}
 	return string(out), nil
 }
+
+/* ------------------------------------------------------------ app tokens */
+
+// AppSessionDuration is how long a phone stays signed in.
+//
+// Longer than the web's week on purpose: a browser session ending is a
+// minor annoyance, but an app that logs you out while you are standing
+// beside a car with a learner waiting is a broken tool. Thirty days, and
+// every use pushes it out again, so an app opened regularly never expires
+// at all.
+const AppSessionDuration = 30 * 24 * time.Hour
+
+// CreateToken starts a session and returns its token instead of setting a
+// cookie.
+//
+// It writes to the same `session` table the browser uses, which is the
+// point: revoking sessions after a password change has to reach the phone
+// too, and DestroyAllFor already does that. A separate token table would
+// be a second thing to remember to clear.
+func (m *Manager) CreateToken(userID string) (string, time.Time, error) {
+	token, err := newToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	id, err := newToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+
+	now := m.now()
+	expires := now.Add(AppSessionDuration)
+
+	_, err = m.db.Exec(`
+		INSERT INTO session (id, token, user_id, expires_at, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		id, token, userID,
+		expires.UnixMilli(), now.UnixMilli(), now.UnixMilli(),
+	)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return token, expires, nil
+}
+
+// FromBearer resolves the user behind an Authorization: Bearer header.
+//
+// No cookie and no signature: the header is not sent automatically by
+// anything, so the CSRF reasoning that makes the web cookie worth signing
+// does not apply. The token is the credential and is looked up directly.
+func (m *Manager) FromBearer(r *http.Request) (User, error) {
+	h := r.Header.Get("Authorization")
+	token, ok := strings.CutPrefix(h, "Bearer ")
+	if !ok || token == "" {
+		return User{}, ErrNoSession
+	}
+
+	var u User
+	var expiresMs int64
+	err := m.db.QueryRow(`
+		SELECT u.id, u.name, u.email, s.expires_at
+		FROM session s JOIN user u ON u.id = s.user_id
+		WHERE s.token = ?`, token,
+	).Scan(&u.ID, &u.Name, &u.Email, &expiresMs)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return User{}, ErrNoSession
+	}
+	if err != nil {
+		return User{}, err
+	}
+	if m.now().After(time.UnixMilli(expiresMs)) {
+		return User{}, ErrNoSession
+	}
+	return u, nil
+}
+
+// TouchToken pushes a token's expiry back out to the full window.
+//
+// Called on use, so an app in regular use never signs its owner out; one
+// left alone for a month does, which is the point of an expiry.
+func (m *Manager) TouchToken(token string) {
+	now := m.now()
+	m.db.Exec(`UPDATE session SET expires_at = ?, updated_at = ? WHERE token = ?`,
+		now.Add(AppSessionDuration).UnixMilli(), now.UnixMilli(), token)
+}
+
+// RevokeToken ends one app session.
+func (m *Manager) RevokeToken(token string) error {
+	_, err := m.db.Exec("DELETE FROM session WHERE token = ?", token)
+	return err
+}
+
+// BearerToken pulls the raw token out of a request, for Touch and Revoke.
+func BearerToken(r *http.Request) string {
+	token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return token
+}

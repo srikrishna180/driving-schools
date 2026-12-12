@@ -1,6 +1,8 @@
 package web
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -113,6 +115,38 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 	st := staffFrom(r)
 	bookingID := r.PathValue("id")
 	intent := r.FormValue("intent")
+
+	err := s.applyBookingAction(r.Context(), st, bookingID, intent)
+	if errors.Is(err, errUnknownAction) {
+		fail(w, r, http.StatusBadRequest, "Unknown action.")
+		return
+	}
+	if err != nil {
+		// A refusal the customer-facing staff member should read, not a
+		// stack trace. htmx 4 swaps error responses, so this has to be a
+		// usable fragment.
+		fail(w, r, http.StatusConflict, err.Error())
+		return
+	}
+
+	// Re-render the whole list: a cancellation changes credit and status,
+	// and patching one row in place would leave the rest stale.
+	hx.Trigger(w, "booking:changed")
+	s.handleBookings(w, r)
+}
+
+// errUnknownAction separates "no such action" from a refusal, so each
+// transport can answer with the status its callers expect.
+var errUnknownAction = errors.New("unknown action")
+
+// applyBookingAction is what a staff member can do to a booking.
+//
+// It lives apart from the handler because there are two transports over
+// it now — the web form and the phone app — and the permission check and
+// the audit line must not be something either one can forget. guard is
+// inside every branch, so an id posted by an instructor for a colleague's
+// booking answers "not found" whichever door it came through.
+func (s *Server) applyBookingAction(ctx context.Context, st Staff, bookingID, intent string) error {
 	_, _, tz, _ := s.tenant()
 
 	var err error
@@ -123,7 +157,7 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 		err = s.guard(st, bookingID, func() error {
 			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
 			if e == nil {
-				s.afterCancellation(r.Context(), bookingID, out)
+				s.afterCancellation(ctx, bookingID, out)
 			}
 			return e
 		})
@@ -131,7 +165,7 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 		err = s.guard(st, bookingID, func() error {
 			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz, s.cfg.CancellationTiers)
 			if e == nil {
-				s.afterCancellation(r.Context(), bookingID, out)
+				s.afterCancellation(ctx, bookingID, out)
 			}
 			return e
 		})
@@ -142,7 +176,7 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st),
 				"we can't get to that address", s.now(), tz, s.cfg.CancellationTiers)
 			if e == nil {
-				s.afterCancellation(r.Context(), bookingID, out)
+				s.afterCancellation(ctx, bookingID, out)
 			}
 			return e
 		})
@@ -150,32 +184,22 @@ func (s *Server) handleBookingAction(w http.ResponseWriter, r *http.Request) {
 		err = s.guard(st, bookingID, func() error {
 			out, e := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
 			if e == nil {
-				s.afterCancellation(r.Context(), bookingID, out)
+				s.afterCancellation(ctx, bookingID, out)
 			}
 			return e
 		})
 	default:
-		fail(w, r, http.StatusBadRequest, "Unknown action.")
-		return
+		return errUnknownAction
 	}
-
 	if err != nil {
-		// A refusal the customer-facing staff member should read, not a
-		// stack trace. htmx 4 swaps error responses, so this has to be a
-		// usable fragment.
-		fail(w, r, http.StatusConflict, err.Error())
-		return
+		return err
 	}
 
 	// After the action has committed, never before: an audit line for
 	// something that did not happen is worse than a missing one.
 	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
 		"booking."+intent, intent+" by "+st.Name, "booking", bookingID, s.now())
-
-	// Re-render the whole list: a cancellation changes credit and status,
-	// and patching one row in place would leave the rest stale.
-	hx.Trigger(w, "booking:changed")
-	s.handleBookings(w, r)
+	return nil
 }
 
 // actorFor maps a staff role onto who the ledger records as cancelling.
