@@ -19,6 +19,7 @@
 		7EA5F8B2494314151DA9E783 /* Lesson.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48AA159E39B505AA2B734939 /* Lesson.swift */; };
 		7FF226493C06C380F2C81869 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BB01771E1A000FC091451F4 /* Keychain.swift */; };
 		A58F11598D238F78D817F4E7 /* LearnerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48519905DAFFC7300EC1B43E /* LearnerDetailView.swift */; };
+		DBBC9B1B0AA804DEE59B5197 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B243B600B76B6D0ED70113D0 /* Assets.xcassets */; };
 		EAD8B4798A2D1CED48B20F84 /* LessonDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F2F9CB2ABE8E2B398350EF /* LessonDetailView.swift */; };
 		F53794F0E74B4A4F06165E73 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0BB25DB2E47CA66EDEF680 /* TodayView.swift */; };
 		F6E567AE523250456C05EF11 /* LessonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38B7A98AC17C92F9009258CC /* LessonsView.swift */; };
@@ -40,6 +41,7 @@
 		8BB01771E1A000FC091451F4 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		941AE16313A9BCC3CD09AC67 /* DriveAcademyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveAcademyApp.swift; sourceTree = "<group>"; };
 		A61F6E483B562474063DE59E /* LearnersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnersView.swift; sourceTree = "<group>"; };
+		B243B600B76B6D0ED70113D0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B532C877A1A1C6660E4E4BA2 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		E869D80A642A676D824EA44B /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -102,6 +104,7 @@
 				1F1FD7E54229FB1143E785C4 /* Model */,
 				84DBC4009E588A1D6ED6436B /* Networking */,
 				4510C4AA4DD9C3B49F190CC0 /* Views */,
+				B243B600B76B6D0ED70113D0 /* Assets.xcassets */,
 				941AE16313A9BCC3CD09AC67 /* DriveAcademyApp.swift */,
 				72318A4C62C4A7307F131D15 /* Info.plist */,
 			);
@@ -116,6 +119,7 @@
 			buildConfigurationList = 0DF4D32B7FE563D09E413548 /* Build configuration list for PBXNativeTarget "DriveAcademy" */;
 			buildPhases = (
 				5AB3872D8451123D9381D3B1 /* Sources */,
+				89B95F91B748CBE174C6A267 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -160,6 +164,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		89B95F91B748CBE174C6A267 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DBBC9B1B0AA804DEE59B5197 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5AB3872D8451123D9381D3B1 /* Sources */ = {
