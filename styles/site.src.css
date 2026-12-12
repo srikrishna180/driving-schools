@@ -142,8 +142,13 @@ p { text-wrap: pretty; }
  * rather than a reinterpretation of it.
  */
 @layer components {
+  /* overflow-hidden because the children draw their own backgrounds and
+     rules — the headings strip, the row dividers, the footer bar — and
+     a square-cornered child inside a rounded card fills the corner and
+     undoes the radius. It was most obvious on the working week, whose
+     footer is a filled bar. */
   .card {
-    @apply rounded-2xl border border-line bg-surface shadow-xs;
+    @apply overflow-hidden rounded-2xl border border-line bg-surface shadow-xs;
   }
   .card-lift {
     @apply shadow-md;
@@ -319,8 +324,12 @@ p { text-wrap: pretty; }
 
      minmax(0,…) as well, so a long cell shrinks instead of forcing the
      track wider than its share. */
-  .cols       { @apply grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]; }
-  .cols-3     { @apply grid gap-4 lg:grid-cols-3; }
+  .cols       { @apply grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]; }
+  .cols-3     { @apply grid gap-5 lg:grid-cols-3; }
+  /* Two equal columns, for cards that are peers rather than a main and a
+     side. Same gap down as across, so a 2x2 of cards reads as a grid
+     instead of two rows that happen to be near each other. */
+  .cols-even  { @apply grid gap-5 lg:grid-cols-2; }
 
   /* The month grid. */
   .month      { @apply mb-3.5 flex items-center gap-2; }
@@ -709,7 +718,7 @@ p { text-wrap: pretty; }
      and broken. */
 
   .week-head {
-    @apply hidden border-b border-line px-[18px] pb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3;
+    @apply hidden border-b border-line bg-surface-3 px-[18px] pb-2.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3;
   }
   .week-row {
     @apply border-b border-line px-[18px] py-3.5 last:border-b-0;
