@@ -27,6 +27,16 @@
     If that's a mistake, ask the school to add you back.
   </div>
   {{end}}
+  {{/* Outside the {{if .Google}} block on purpose: this explains a
+       refusal, and it should not depend on the provider still being
+       configured at the moment the person lands back here. */}}
+  {{if .StaffUsedGoogle}}
+  <div class="note note-warn" role="alert">
+    That address belongs to a member of staff. Google sign-in is for
+    learners — use your password below.
+  </div>
+  {{end}}
+
   <input type="hidden" name="returnTo" value="{{.ReturnTo}}">
 
   <label class="grid gap-1.5">
@@ -59,6 +69,7 @@
     </svg>
     Continue with Google
   </a>
+  <p class="text-center text-[11.5px] text-ink-3">For learners. Staff sign in with a password.</p>
   {{end}}
 </form>
 {{end}}

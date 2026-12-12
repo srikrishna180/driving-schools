@@ -3,6 +3,7 @@ package web
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/srikrishna180/driving-schools/internal/auth"
 	"github.com/srikrishna180/driving-schools/internal/domain"
@@ -59,6 +60,26 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Google is for learners. Staff sign in with a password.
+	//
+	// Checked before anything is linked, so refusing leaves no account row
+	// pointing at a staff user. The reason is not cosmetic: an instructor's
+	// access is the keys to every learner's contact details and the whole
+	// school's money, and that boundary should not rest on whoever controls
+	// a Google account that happens to carry the same address. A school
+	// that later wants it can lift this; what it must not do is arrive by
+	// accident because the button is on a shared login page.
+	staff, err := s.isStaffEmail(profile.Email)
+	if err != nil {
+		slog.Error("google: could not check whether the address is staff", "err", err)
+		fail(w, r, http.StatusInternalServerError, "Couldn't sign you in just now.")
+		return
+	}
+	if staff {
+		http.Redirect(w, r, "/login?staff=1", http.StatusFound)
+		return
+	}
+
 	userID, err := auth.LinkOrCreateUser(s.db, profile, domain.NewID)
 	if err == auth.ErrEmailNotVerified {
 		fail(w, r, http.StatusForbidden,
@@ -79,4 +100,22 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 	// A browser redirect, not hx.SeeOther: this arrives as a top-level
 	// navigation from Google, never as an htmx request.
 	http.Redirect(w, r, returnTo, http.StatusFound)
+}
+
+// isStaffEmail reports whether an active instructor holds this address.
+//
+// Deactivated staff are excluded deliberately: somebody who was removed is
+// no longer staff, and if they come back as a learner there is nothing to
+// protect. requireInstructor still bounces them from the staff side.
+func (s *Server) isStaffEmail(email string) (bool, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRow(`
+		SELECT count(*) FROM instructors i
+		JOIN user u ON u.id = i.user_id
+		WHERE lower(u.email) = ? AND i.deactivated_at IS NULL`, email).Scan(&n)
+	return n > 0, err
 }

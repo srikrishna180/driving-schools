@@ -30,6 +30,11 @@ type loginView struct {
 	// Removed explains why somebody who signed in perfectly well cannot
 	// reach the dashboard any more.
 	Removed bool
+	// StaffUsedGoogle explains a refusal that would otherwise look like a
+	// bug: the Google button is for learners, and a staff address was put
+	// through it. Without a word on the page they land back on the form
+	// with no idea why.
+	StaffUsedGoogle bool
 }
 
 func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
@@ -55,11 +60,12 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	}
 
 	render(w, r, "login", loginView{
-		Title:      "Log in",
-		SchoolName: schoolName,
-		ReturnTo:   r.URL.Query().Get("returnTo"),
-		Google:     s.google != nil,
-		Removed:    removed,
+		Title:           "Log in",
+		SchoolName:      schoolName,
+		ReturnTo:        r.URL.Query().Get("returnTo"),
+		Google:          s.google != nil,
+		Removed:         removed,
+		StaffUsedGoogle: r.URL.Query().Get("staff") != "",
 	})
 }
 

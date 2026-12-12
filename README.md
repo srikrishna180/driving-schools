@@ -50,6 +50,35 @@ Every optional provider is **off unless both of its variables are set**. A
 clone that has not signed up for something never ships a broken version of
 it.
 
+### Google sign-in
+
+The redirect URI is built as `APP_URL + /api/auth/callback/google`, and it
+must match what is registered in the Google console **character for
+character**, scheme and port included. The registered URIs are:
+
+```
+https://driveacademy.au/api/auth/callback/google
+http://localhost:5173/api/auth/callback/google
+```
+
+So locally the server has to answer on 5173, not its usual port:
+
+```bash
+PORT=5173 APP_URL=http://localhost:5173 \
+GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... \
+BETTER_AUTH_SECRET=devsecret go run ./cmd/server
+```
+
+Both are read at module load, so adding them needs a restart.
+
+**The button is for learners.** The callback refuses an address that
+belongs to an active instructor and sends them back to the password form
+with a line saying why. An instructor's access is the keys to every
+learner's contact details and the school's money, and that boundary
+should not rest on whoever controls a Google account carrying the same
+address. The refusal happens before anything is linked, so no account row
+is left pointing at a staff user.
+
 ## Shape
 
 ```
