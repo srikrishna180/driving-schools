@@ -60,6 +60,38 @@
   <link rel="stylesheet" href="{{asset "/static/site.css"}}">
   <meta name="htmx-config" content='{"extensions": "", "globalViewTransitions": true}'>
   <script src="{{asset "/static/htmx.js"}}" defer></script>
+  <!--
+    The sidebar's open/collapsed state. Read and applied here, before the
+    body renders, because navigation is a full page load: set from a
+    deferred script it would paint open and then jump to the rail on every
+    single page. Not deferred, and not in an external file, for the same
+    reason — it has to run before first paint.
+  -->
+  <script>
+    (function () {
+      var el = document.documentElement;
+      try {
+        if (localStorage.getItem("nav") === "rail") el.dataset.nav = "rail";
+      } catch (e) {}
+      document.addEventListener("click", function (ev) {
+        var btn = ev.target.closest && ev.target.closest("[data-nav-toggle]");
+        if (!btn) return;
+        var rail = el.dataset.nav === "rail";
+        if (rail) delete el.dataset.nav; else el.dataset.nav = "rail";
+        btn.setAttribute("aria-expanded", rail ? "true" : "false");
+        btn.setAttribute("aria-label", rail ? "Collapse navigation" : "Expand navigation");
+        try { localStorage.setItem("nav", rail ? "wide" : "rail"); } catch (e) {}
+      });
+      /* The button renders expanded; correct it once the markup exists. */
+      document.addEventListener("DOMContentLoaded", function () {
+        if (el.dataset.nav !== "rail") return;
+        document.querySelectorAll("[data-nav-toggle]").forEach(function (b) {
+          b.setAttribute("aria-expanded", "false");
+          b.setAttribute("aria-label", "Expand navigation");
+        });
+      });
+    })();
+  </script>
 </head>
 <body>
   {{template "app-chrome" .}}

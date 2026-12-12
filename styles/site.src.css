@@ -562,3 +562,114 @@ p { text-wrap: pretty; }
   .meter { @apply h-2 w-full overflow-hidden rounded-full bg-surface-2; }
   .meter > span { @apply block h-full rounded-full bg-accent transition-[width] duration-500; }
 }
+
+/*
+ * The signed-in sidebar.
+ *
+ * Two things were wrong with it. It sat inside the shell's centred
+ * max-width container, so on anything wider than 1400px it floated in from
+ * the left edge with a strip of page showing beside it — navigation that
+ * does not touch the side of the screen reads as a panel that came loose.
+ * The sidebar is now flush to the viewport and the *content* carries the
+ * measure instead, which is what every app with a sidebar does.
+ *
+ * And it could not be got out of the way. It collapses to an icon rail
+ * now. The width lives in a custom property on <html> so one transition
+ * drives the rail, the labels and the content beside it together, rather
+ * than three animations that finish at slightly different times.
+ */
+@layer components {
+  :root { --nav-w: 244px; }
+  html[data-nav="rail"] { --nav-w: 72px; }
+
+  .sidebar {
+    @apply sticky top-0 z-30 hidden h-screen shrink-0 flex-col overflow-x-hidden border-r border-line bg-surface md:flex;
+    width: var(--nav-w);
+    transition: width 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* The brand row doubles as the collapse control: the chevron sits at the
+     end of it in full width and takes the whole row in the rail, so the
+     button never moves out from under the pointer that just clicked it. */
+  .sidebar-head {
+    @apply flex items-center gap-2.5 px-4 py-4;
+  }
+  .sidebar-mark {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-accent text-sm font-bold text-on-accent no-underline;
+  }
+  .sidebar-name {
+    @apply font-head text-[15px] font-bold tracking-tight text-ink no-underline;
+  }
+  .nav-collapse {
+    @apply ml-auto grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg border-0 bg-transparent text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink;
+  }
+  .nav-collapse svg { transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1); }
+  /* In the rail the chevron cannot sit beside the mark — 36px + 32px does
+     not fit in 72px, and it escaped the sidebar entirely. It drops below
+     instead, centred, where it is still the same control in the same
+     corner of the screen. */
+  html[data-nav="rail"] .sidebar-head { @apply flex-col gap-2 px-0; }
+  html[data-nav="rail"] .nav-collapse { @apply ml-0; }
+  html[data-nav="rail"] .nav-collapse svg { transform: rotate(180deg); }
+
+  .nav-list { @apply flex flex-1 flex-col gap-0.5 px-3; }
+
+  .nav-link {
+    @apply relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-ink-2 no-underline;
+    transition: background-color 140ms ease, color 140ms ease,
+                gap 260ms cubic-bezier(0.4, 0, 0.2, 1),
+                padding 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .nav-link:hover { @apply bg-surface-2 text-ink; }
+  .nav-link-on { @apply bg-accent-soft font-semibold text-accent-ink; }
+  /* A 2px kerb on the active item. The soft fill alone is easy to miss at
+     a glance, and it is the one thing on the page that answers "where am
+     I" — it has to survive the rail, where the label does not. */
+  .nav-link-on::before {
+    content: "";
+    @apply absolute left-0 top-1/2 h-5 w-[2px] -translate-y-1/2 rounded-full bg-accent;
+  }
+
+  /* Collapsing by max-width rather than display:none is what makes the
+     rail animate instead of snap: the label shrinks in step with the
+     sidebar it is inside. */
+  .nav-label {
+    @apply overflow-hidden whitespace-nowrap;
+    max-width: 160px;
+    transition: max-width 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 140ms ease;
+  }
+  html[data-nav="rail"] .nav-link { @apply justify-center gap-0 px-0; }
+  html[data-nav="rail"] .nav-label { max-width: 0; opacity: 0; }
+
+  /* In the rail the icon is the only label there is, so hovering has to
+     say what it opens. Built from the same attribute the link renders, so
+     it cannot drift from the visible text. */
+  .nav-link[data-label]::after {
+    content: attr(data-label);
+    @apply pointer-events-none invisible absolute left-full z-50 ml-2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-[11.5px] font-medium text-white opacity-0 shadow-md;
+    transition: opacity 120ms ease;
+  }
+  html[data-nav="rail"] .sidebar { @apply overflow-visible; }
+  html[data-nav="rail"] .nav-link:hover::after { @apply visible opacity-100; }
+
+  .sidebar-foot { @apply border-t border-line px-3 py-3; }
+  .sidebar-who {
+    @apply overflow-hidden whitespace-nowrap px-3 pb-2 text-[11px] text-ink-3;
+    max-width: 200px;
+    transition: max-width 260ms cubic-bezier(0.4, 0, 0.2, 1), opacity 140ms ease;
+  }
+  html[data-nav="rail"] .sidebar-who { max-width: 0; opacity: 0; }
+
+  /* The measure the sidebar used to impose. Wide enough for the booking
+     table, bounded so a 27" screen does not stretch a row of three cards
+     across a metre of desk. */
+  .app-measure { @apply mx-auto w-full max-w-[1240px]; }
+}
+
+/* Someone who has asked for less movement gets the rail without the
+   slide. The layout still works; it just arrives. */
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .nav-link, .nav-label, .sidebar-who, .nav-collapse svg {
+    transition: none !important;
+  }
+}

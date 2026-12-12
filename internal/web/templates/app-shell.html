@@ -10,33 +10,41 @@
 
 {{define "app-chrome"}}
 <div class="min-h-screen bg-ground text-ink">
-  <div class="mx-auto flex w-full max-w-[1400px]">
+  <div class="flex w-full">
 
-    {{/* Sidebar, md and up. 244px, which is what the table breakpoints
-         downstream assume. */}}
-    <aside class="sticky top-0 hidden h-screen w-[244px] shrink-0 flex-col border-r border-line bg-surface md:flex">
-      <a href="/" class="flex items-center gap-2.5 px-5 py-5">
-        <span class="grid h-9 w-9 place-items-center rounded-[10px] bg-accent text-sm font-bold text-on-accent">DA</span>
-        <span class="font-head text-[15px] font-bold tracking-tight">{{.SchoolName}}</span>
-      </a>
+    {{/* Sidebar, md and up. Flush to the left edge of the viewport: the
+         measure belongs to the content, not to the chrome. 244px open,
+         72px as a rail — 244 is what the table breakpoints downstream
+         assume. */}}
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <a href="/" class="sidebar-mark">DA</a>
+        <a href="/" class="sidebar-name nav-label">{{.SchoolName}}</a>
+        <button type="button" class="nav-collapse" data-nav-toggle
+                aria-label="Collapse navigation" aria-expanded="true">
+          <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 6l-6 6 6 6"/>
+          </svg>
+        </button>
+      </div>
 
-      <nav class="flex flex-1 flex-col gap-0.5 px-3">
+      <nav class="nav-list">
         {{range .NavItems}}
-        <a href="{{.Href}}"
-           class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium transition-colors
-                  {{if .Active}}bg-accent-soft text-accent-ink{{else}}text-ink-2 hover:bg-surface-2 hover:text-ink{{end}}">
+        <a href="{{.Href}}" data-label="{{.Label}}"
+           class="nav-link{{if .Active}} nav-link-on{{end}}"{{if .Active}} aria-current="page"{{end}}>
           {{template "nav-icon" .Icon}}
-          <span>{{.Label}}</span>
+          <span class="nav-label">{{.Label}}</span>
         </a>
         {{end}}
       </nav>
 
-      <div class="border-t border-line px-3 py-3">
-        <p class="px-3 pb-2 text-[11px] text-ink-3">{{.WhoAmI}}</p>
+      <div class="sidebar-foot">
+        <p class="sidebar-who">{{.WhoAmI}}</p>
         <form method="post" action="/logout" hx-post="/logout">
-          <button class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink" type="submit">
+          <button class="nav-link w-full" type="submit" data-label="Log out">
             {{template "nav-icon" "out"}}
-            <span>Log out</span>
+            <span class="nav-label">Log out</span>
           </button>
         </form>
       </div>
@@ -55,8 +63,10 @@
       </header>
 
       {{/* pb-24 on phones leaves room for the tab bar, which is fixed. */}}
-      <main id="main" class="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 md:pt-8">
-        {{template "fragment" .Inner}}
+      <main id="main" class="min-w-0 flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 md:px-8 md:pt-8">
+        <div class="app-measure">
+          {{template "fragment" .Inner}}
+        </div>
       </main>
     </div>
   </div>
