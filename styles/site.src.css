@@ -929,25 +929,28 @@ p { text-wrap: pretty; }
  */
 @layer components {
   .shop-row {
-    @apply flex flex-wrap items-start gap-x-4 gap-y-3 px-[18px] py-4;
+    @apply flex flex-wrap items-start gap-x-4 gap-y-3 bg-surface px-3 py-4 pr-[18px];
   }
-  /* Arrows are a fixed column so names, prices and buttons line up down
-     the list even though the names are different lengths. */
-  .shop-move { @apply w-7 shrink-0 pt-0.5; }
-  .shop-arrow {
-    @apply flex h-[22px] w-7 items-center justify-center rounded-md border border-line
-           bg-surface text-ink-3 transition-colors;
-  }
-  .shop-arrow svg { @apply h-3.5 w-3.5; }
-  .shop-arrow:hover:not(:disabled) { @apply border-line-firm bg-surface-2 text-ink; }
-  .shop-arrow:disabled { @apply cursor-default opacity-30; }
 
   .shop-price { @apply shrink-0 text-right; }
   .shop-actions { @apply flex shrink-0 flex-wrap items-center gap-1.5; }
 
   /* The open form fills the row it replaced, tinted so it is obviously a
-     state and not another item in the list. */
-  .shop-form { @apply grid gap-4 border-l-2 border-accent bg-surface-2 px-[18px] py-5; }
+     state and not another item in the list. Roomier than the rows it sits
+     among on purpose: a form is read field by field, and the 18px the
+     list uses puts a label against the edge of its own box. */
+  .shop-form { @apply grid gap-5 border-l-[3px] border-accent bg-surface-2 px-6 py-6; }
+  .shop-form-title {
+    @apply -mt-1 flex items-center gap-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-accent-ink;
+  }
+  /* A rule under the heading, so the form reads as its own panel rather
+     than as fields floating on a tint. */
+  .shop-form-title::after { @apply h-px grow bg-line; content: ""; }
+  .shop-form .field { @apply gap-1.5; }
+  .shop-form .hint { @apply leading-snug; }
+  /* The buttons get a rule above them and a little air, so Save is not
+     pressed against the last field it would submit. */
+  .shop-form-actions { @apply flex flex-wrap gap-2 border-t border-line pt-5; }
 }
 
 /*
@@ -1023,4 +1026,114 @@ p { text-wrap: pretty; }
   }
   .pick-on .pick-price { @apply text-accent-ink; }
   .pick-on:hover { @apply bg-accent-soft; }
+}
+
+/*
+ * Drag to reorder.
+ */
+@layer components {
+  .grip {
+    @apply flex h-7 w-5 shrink-0 cursor-grab items-center justify-center
+           text-ink-3 transition-colors;
+    /* The handle is the affordance; the row is the drag target, so the
+       handle must not swallow the pointer before the row sees it. */
+    touch-action: none;
+  }
+  .grip svg { @apply h-4 w-4; }
+  [data-row]:hover .grip { @apply text-ink-2; }
+  [data-row]:active .grip { @apply cursor-grabbing; }
+
+  /* The row being carried, and the list it came from. Dimming the rest
+     is what makes the gap readable as "it lands here". */
+  .is-dragging {
+    @apply rounded-xl opacity-95;
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.22), 0 0 0 1px var(--color-accent);
+    background: var(--color-surface);
+  }
+  .is-sorting [data-row]:not(.is-dragging) { @apply opacity-55; }
+  .is-sorting { @apply cursor-grabbing; }
+
+  /* One editable bullet. */
+  .lines { @apply grid gap-2; }
+  .line  { @apply flex items-center gap-1.5 rounded-xl bg-surface; }
+  .line .input { @apply grow; }
+  .line-x {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-lg
+           text-ink-3 transition-colors;
+  }
+  .line-x svg { @apply h-4 w-4; }
+  .line-x:hover { @apply bg-crit-soft text-crit; }
+}
+
+/*
+ * A package, as a row rather than a card. See the comment in
+ * packages.html for why the card grid came out worse than the stacks it
+ * replaced.
+ */
+@layer components {
+  .deal {
+    @apply grid overflow-hidden rounded-2xl border border-line bg-surface shadow-xs transition-shadow;
+  }
+  .deal:hover { @apply shadow-sm; }
+
+  /* Side by side once there is room for a 220px price column beside a
+     readable measure; stacked below that. A container query, not a media
+     query: this page is rendered both full width on the marketing site
+     and inside the app's sidebar. */
+  @container (min-width: 620px) {
+    .deal { grid-template-columns: minmax(0, 1fr) 232px; }
+    .deal-buy { @apply border-l border-t-0; }
+  }
+
+  .deal-body  { @apply grid gap-2 px-5 py-4; }
+  .deal-name  { @apply font-head text-[16px] font-bold leading-tight; }
+  .deal-blurb { @apply text-[13px] leading-snug text-ink-2; }
+  .deal-note  { @apply mt-1 text-[11.5px] leading-snug text-ink-3; }
+
+  .deal-list { @apply grid gap-1.5; }
+  .deal-list li { @apply flex items-start gap-2 text-[12.5px] leading-snug text-ink-2; }
+  .deal-list svg { @apply mt-[3px] h-3.5 w-3.5 shrink-0 text-good; }
+
+  .deal-buy {
+    @apply flex flex-col items-start justify-center gap-1 border-t border-line bg-surface-2 px-5 py-4;
+  }
+  .deal-amount { @apply font-mono text-[26px] font-semibold leading-none tabular-nums; }
+  .deal-worth  { @apply text-[11.5px] leading-snug text-ink-3; }
+  .deal-buy .pill { @apply mt-0.5; }
+  .deal-buy .btn { @apply mt-3; }
+}
+
+@layer components {
+  /* The measuring box the .deal container query asks about. */
+  .deals { container-type: inline-size; }
+}
+
+/*
+ * "How it works", above the prices.
+ */
+@layer components {
+  .how {
+    @apply grid gap-3 rounded-2xl border border-line bg-surface-2 p-4;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+  .how li { @apply flex items-start gap-2.5 text-[12.5px] leading-snug text-ink-2; }
+  .how-n {
+    @apply flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full
+           bg-accent text-[11px] font-bold text-white;
+  }
+
+  /* The price column reads top to bottom as a sentence: what you pay,
+     what it is worth, what that saves. Before, the big number sat alone
+     and "of lessons" under a badge had to be decoded. */
+  .deal-label { @apply text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-3; }
+}
+
+@layer components {
+  /* The order did not reach the server. Said on the list itself, because
+     that is where the change the owner just made is sitting. */
+  .sort-failed { @apply relative; }
+  .sort-failed::before {
+    @apply block bg-crit-soft px-[18px] py-2 text-[12px] font-medium text-crit;
+    content: "That new order didn't save. Reload the page and try again.";
+  }
 }

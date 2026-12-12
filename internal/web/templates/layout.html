@@ -60,6 +60,9 @@
   <link rel="stylesheet" href="{{asset "/static/site.css"}}">
   <meta name="htmx-config" content='{"extensions": "", "globalViewTransitions": true}'>
   <script src="{{asset "/static/htmx.js"}}" defer></script>
+  {{/* Drag-to-reorder, used by the shop screen. Deferred and delegated
+       from the document, so an htmx swap does not need it rebound. */}}
+  <script src="{{asset "/static/sortable.js"}}" defer></script>
   <!--
     The sidebar's open/collapsed state. Read and applied here, before the
     body renders, because navigation is a full page load: set from a

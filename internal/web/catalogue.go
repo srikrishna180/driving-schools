@@ -119,7 +119,7 @@ func (s *Server) handleCatalogueSave(w http.ResponseWriter, r *http.Request) {
 			Blurb:       r.FormValue("blurb"),
 			Note:        r.FormValue("note"),
 		}
-		if err := catalog.SavePackage(s.db, st.TenantID, id, in, r.FormValue("includes")); err != nil {
+		if err := catalog.SavePackage(s.db, st.TenantID, id, in, r.Form["includes"]); err != nil {
 			view.Error = humanCatalogueError(err)
 			view.Editing, view.Adding = id, addingIf(id == "", "package")
 			break
@@ -145,20 +145,19 @@ func (s *Server) handleCatalogueSave(w http.ResponseWriter, r *http.Request) {
 		view.Message = name + " is off sale. Credit already bought is untouched."
 		s.afterCatalogueWrite(st, "package", name, "deleted")
 
-	case "move_service", "move_package":
+	case "order_services", "order_packages":
 		table := "services"
-		if intent == "move_package" {
+		if intent == "order_packages" {
 			table = "packages"
 		}
-		delta := 1
-		if r.FormValue("dir") == "up" {
-			delta = -1
-		}
-		if err := catalog.Reorder(s.db, table, st.TenantID, id, delta); err != nil {
+		if err := catalog.SetOrder(s.db, table, st.TenantID, r.Form["id"]); err != nil {
 			view.Error = humanCatalogueError(err)
 			break
 		}
 		s.catalogueChanged()
+		// A drag is not worth a sentence. The list is already in the new
+		// order on screen; saying "saved" under it would be noise on every
+		// nudge.
 
 	default:
 		fail(w, r, http.StatusBadRequest, "That isn't something this page does.")

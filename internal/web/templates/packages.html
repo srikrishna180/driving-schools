@@ -1,5 +1,5 @@
 {{define "packages"}}
-<section class="grid gap-6">
+<section class="deals grid gap-6">
   <header class="grid gap-2">
     <h1 class="page-title">Packages</h1>
     <p class="max-w-[62ch] text-[14px] leading-relaxed text-ink-2">
@@ -8,6 +8,15 @@
       type a code.
     </p>
   </header>
+
+  {{/* Three steps before the prices. "Credit" is the one word on this
+       page a learner has to understand before any of the numbers mean
+       anything, and a paragraph above a price list does not get read. */}}
+  <ol class="how">
+    <li><span class="how-n">1</span><span>Buy a package here, once.</span></li>
+    <li><span class="how-n">2</span><span>The credit lands in your account straight away.</span></li>
+    <li><span class="how-n">3</span><span>Book lessons as normal — it comes off the price automatically.</span></li>
+  </ol>
 
   {{if .SignedIn}}{{if gt .Credit 0.0}}
   <div class="card credit-strip">
@@ -19,43 +28,51 @@
   </div>
   {{end}}{{end}}
 
-  {{/* Equal-height cards with the button pinned to the bottom. They used
-       to be plain stacks, so a package with four bullets pushed its Buy
-       button a hundred pixels below its neighbour’s and the row read as
-       a broken layout rather than a price list. */}}
-  <div class="pack-grid">
-    {{range .Packages}}
-    <article class="pack">
-      <header class="pack-head">
-        <h2 class="pack-name">{{.Name}}</h2>
-        {{if .Blurb}}<p class="pack-blurb">{{.Blurb}}</p>{{end}}
-      </header>
+  {{/* A list, not a grid of cards.
 
-      <div class="pack-price">
-        <strong class="pack-amount">{{money .Price}}</strong>
-        {{if gt .Saving 0.0}}
-        <span class="pack-worth">
-          <span class="pill pill-good">Save {{money .Saving}}</span>
-          <span class="block text-[11.5px] text-ink-3">{{money .CreditValue}} of lessons</span>
-        </span>
+       The cards were worse than what they replaced. Packages here carry
+       between one and five bullets, so equal-height cards opened a hole
+       the size of four lines under "1 x 1hr automatic driving lesson" —
+       the page read as broken rather than tidy. Letting them size to
+       their own content instead gives a ragged row of mismatched boxes,
+       which is what the cards were introduced to fix.
+
+       A wide row has neither problem: what you get on the left, what it
+       costs on the right, and the height is simply whatever that
+       package needs. It also reads in the order the decision is made —
+       what is this, then how much. */}}
+  <div class="grid gap-3">
+    {{range .Packages}}
+    <article class="deal">
+      <div class="deal-body">
+        <h2 class="deal-name">{{.Name}}</h2>
+        {{if .Blurb}}<p class="deal-blurb">{{.Blurb}}</p>{{end}}
+        {{if .Includes}}
+        <ul class="deal-list">
+          {{range .Includes}}
+          <li>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>
+            <span>{{.}}</span>
+          </li>
+          {{end}}
+        </ul>
         {{end}}
+        {{if .Note}}<p class="deal-note">{{.Note}}</p>{{end}}
       </div>
 
-      {{if .Includes}}
-      <ul class="pack-list">
-        {{range .Includes}}
-        <li>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4L19 7"/></svg>
-          <span>{{.}}</span>
-        </li>
+      <div class="deal-buy">
+        <span class="deal-label">You pay</span>
+        <strong class="deal-amount">{{money .Price}}</strong>
+        {{if gt .Saving 0.0}}
+        <span class="deal-worth">
+          Worth <strong class="font-semibold text-ink-2">{{money .CreditValue}}</strong> in lessons
+        </span>
+        <span class="pill pill-good">Save {{money .Saving}}</span>
+        {{else}}
+        <span class="deal-worth">{{money .CreditValue}} of credit</span>
         {{end}}
-      </ul>
-      {{end}}
-
-      <div class="pack-foot">
-        {{if .Note}}<p class="pack-note">{{.Note}}</p>{{end}}
-        <a class="btn w-full justify-center" href="/packages/{{.Slug}}">Buy {{.Name}}</a>
+        <a class="btn w-full justify-center" href="/packages/{{.Slug}}">Buy this</a>
       </div>
     </article>
     {{end}}

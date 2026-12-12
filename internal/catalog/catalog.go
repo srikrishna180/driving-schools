@@ -17,6 +17,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/srikrishna180/driving-schools/internal/config"
@@ -255,7 +256,7 @@ func DeleteService(db *store.DB, tenantID, id string) error {
 }
 
 // SavePackage creates or updates a prepaid bundle.
-func SavePackage(db *store.DB, tenantID, id string, in config.Package, includes string) error {
+func SavePackage(db *store.DB, tenantID, id string, in config.Package, includes []string) error {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Slug = slugify(in.Slug, in.Name)
 	in.Blurb = strings.TrimSpace(in.Blurb)
@@ -277,7 +278,15 @@ func SavePackage(db *store.DB, tenantID, id string, in config.Package, includes 
 		return errors.New("Credit cannot be less than the price — that would charge extra for paying up front.")
 	}
 
-	body := strings.Join(splitLines(includes), "\n")
+	// One form field per bullet, so the order is the order they appear in
+	// and a blank one is a line the owner emptied rather than deleted.
+	var lines []string
+	for _, line := range includes {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	body := strings.Join(lines, "\n")
 
 	if id == "" {
 		var next int
@@ -315,62 +324,81 @@ func DeletePackage(db *store.DB, tenantID, id string) error {
 	return mustHaveTouchedARow(res)
 }
 
-// Reorder moves one row up or down among its siblings.
+// SetOrder writes the owner's arrangement.
 //
-// Positions are rewritten from scratch rather than swapped, because seeded
-// rows can share a position and swapping two equal numbers does nothing.
-func Reorder(db *store.DB, table, tenantID, id string, delta int) error {
+// The whole list arrives at once, which is what a drag gives you, and the
+// positions are rewritten from scratch. Taking a single "moved from here
+// to there" instead would mean trusting the browser's idea of where
+// everything else was.
+//
+// Ids that are not this school's are ignored rather than refused: a stale
+// tab can post a list containing something since deleted, and rejecting
+// the lot would lose the owner's whole arrangement over one dead row. Any
+// row the list leaves out keeps its place after the ones named.
+func SetOrder(db *store.DB, table, tenantID string, ids []string) error {
 	if table != "services" && table != "packages" {
 		return errors.New("catalog: unknown table")
 	}
 
-	var ids []string
-	rows, err := db.Query(fmt.Sprintf(
-		`SELECT id FROM %s WHERE tenant_id = ? ORDER BY position, rowid`, table), tenantID)
+	mine, err := idsFor(db, table, tenantID)
 	if err != nil {
 		return err
 	}
-	for rows.Next() {
-		var v string
-		if err := rows.Scan(&v); err != nil {
-			rows.Close()
-			return err
-		}
-		ids = append(ids, v)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
 
-	at := -1
-	for i, v := range ids {
-		if v == id {
-			at = i
-			break
+	seen := map[string]bool{}
+	var order []string
+	for _, id := range ids {
+		if mine[id] && !seen[id] {
+			order = append(order, id)
+			seen[id] = true
 		}
 	}
-	if at < 0 {
-		return ErrNotFound
+	for _, id := range sortedKeys(mine) {
+		if !seen[id] {
+			order = append(order, id)
+		}
 	}
-
-	to := at + delta
-	if to < 0 || to >= len(ids) {
-		// Already at the end. Not an error — the button is simply spent.
-		return nil
-	}
-	ids[at], ids[to] = ids[to], ids[at]
 
 	return db.Tx(func(tx *sql.Tx) error {
-		for i, v := range ids {
+		for i, id := range order {
 			if _, err := tx.Exec(fmt.Sprintf(
 				`UPDATE %s SET position = ? WHERE id = ? AND tenant_id = ?`, table),
-				i, v, tenantID); err != nil {
+				i, id, tenantID); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
+}
+
+func idsFor(db *store.DB, table, tenantID string) (map[string]bool, error) {
+	rows, err := db.Query(fmt.Sprintf(
+		`SELECT id FROM %s WHERE tenant_id = ? ORDER BY position, rowid`, table), tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := map[string]bool{}
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out[v] = true
+	}
+	return out, rows.Err()
+}
+
+// sortedKeys keeps the leftover order deterministic, so two rows the drag
+// did not mention do not swap places on every save.
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // mustHaveTouchedARow turns "that id is not yours" into "no such item", so

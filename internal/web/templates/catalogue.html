@@ -19,15 +19,19 @@
       <span class="ml-auto text-[12.5px] text-ink-3">{{len .Services}} on sale</span>
     </div>
 
-    <div class="divide-y divide-line">
-      {{range $i, $svc := .Services}}
+    {{/* Not a <form> around the rows, deliberately: every row contains a
+         Remove form, HTML forbids nesting one form in another, and the
+         parser resolves that by letting the inner </form> close the outer
+         one. The list silently ended after its first row, and Remove
+         would have submitted the reorder. The ids are data attributes and
+         the drag posts them itself. */}}
+    <div class="sortable divide-y divide-line" data-sortable data-order="order_services">
+      {{range $svc := .Services}}
       {{if eq $.Editing $svc.ID}}
         {{template "service-form" dict "Service" $svc "Cancel" "/catalogue"}}
       {{else}}
-      <div class="shop-row">
-        <div class="shop-move">
-          {{template "move-buttons" dict "Intent" "move_service" "ID" $svc.ID "First" (eq $i 0) "Last" (eq $i (sub (len $.Services) 1))}}
-        </div>
+      <div class="shop-row" draggable="true" data-row data-id="{{$svc.ID}}">
+        {{template "grip" .}}
         <div class="min-w-0 grow">
           <p class="flex flex-wrap items-baseline gap-2">
             <strong class="text-[14px]">{{$svc.Name}}</strong>
@@ -84,15 +88,13 @@
       <span class="ml-auto text-[12.5px] text-ink-3">{{len .Packages}} on sale</span>
     </div>
 
-    <div class="divide-y divide-line">
-      {{range $i, $pkg := .Packages}}
+    <div class="sortable divide-y divide-line" data-sortable data-order="order_packages">
+      {{range $pkg := .Packages}}
       {{if eq $.Editing $pkg.ID}}
         {{template "package-form" dict "Package" $pkg "Cancel" "/catalogue"}}
       {{else}}
-      <div class="shop-row">
-        <div class="shop-move">
-          {{template "move-buttons" dict "Intent" "move_package" "ID" $pkg.ID "First" (eq $i 0) "Last" (eq $i (sub (len $.Packages) 1))}}
-        </div>
+      <div class="shop-row" draggable="true" data-row data-id="{{$pkg.ID}}">
+        {{template "grip" .}}
         <div class="min-w-0 grow">
           <p class="flex flex-wrap items-baseline gap-2">
             <strong class="text-[14px]">{{$pkg.Name}}</strong>
@@ -149,24 +151,17 @@
 </section>
 {{end}}
 
-{{/* Up and down rather than a drag handle: this list is four items long,
-     and a drag target that small is a worse experience on the phone most
-     of this app is read on. */}}
-{{define "move-buttons"}}
-<form method="post" action="/catalogue" hx-post="/catalogue" hx-target="#main" class="grid gap-1">
-  <input type="hidden" name="intent" value="{{.Intent}}">
-  <input type="hidden" name="id" value="{{.ID}}">
-  <button class="shop-arrow" type="submit" name="dir" value="up"
-          aria-label="Move up"{{if .First}} disabled{{end}}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-  </button>
-  <button class="shop-arrow" type="submit" name="dir" value="down"
-          aria-label="Move down"{{if .Last}} disabled{{end}}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-  </button>
-</form>
+{{/* The drag handle. The arrows it replaces asked the owner to work out
+     how many presses a move needed and gave no sign of where the row would
+     land; dragging shows it. */}}
+{{define "grip"}}
+<span class="grip" aria-hidden="true" title="Drag to reorder">
+  <svg viewBox="0 0 24 24" fill="currentColor">
+    <circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/>
+    <circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/>
+    <circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/>
+  </svg>
+</span>
 {{end}}
 
 {{define "service-form"}}
@@ -174,8 +169,8 @@
   <input type="hidden" name="intent" value="service">
   <input type="hidden" name="id" value="{{with .Service}}{{.ID}}{{end}}">
 
-  <p class="text-[13px] font-semibold">
-    {{if .Service}}Edit lesson length{{else}}New lesson length{{end}}
+  <p class="shop-form-title">
+    <span>{{if .Service}}Edit lesson length{{else}}New lesson length{{end}}</span>
   </p>
 
   <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_140px]">
@@ -207,7 +202,7 @@
            value="{{with .Service}}{{.Description}}{{end}}">
   </div>
 
-  <div class="flex flex-wrap gap-2">
+  <div class="shop-form-actions">
     <button class="btn" type="submit">{{if .Service}}Save{{else}}Add it{{end}}</button>
     <a class="btn btn-quiet" href="{{.Cancel}}">Cancel</a>
   </div>
@@ -219,8 +214,8 @@
   <input type="hidden" name="intent" value="package">
   <input type="hidden" name="id" value="{{with .Package}}{{.ID}}{{end}}">
 
-  <p class="text-[13px] font-semibold">
-    {{if .Package}}Edit package{{else}}New package{{end}}
+  <p class="shop-form-title">
+    <span>{{if .Package}}Edit package{{else}}New package{{end}}</span>
   </p>
 
   <div class="grid gap-4 sm:grid-cols-2">
@@ -263,11 +258,37 @@
            value="{{with .Package}}{{.Blurb}}{{end}}">
   </div>
 
-  <div class="field">
-    <label class="label">What's included</label>
-    <textarea class="input" name="includes" rows="4"
-      placeholder="One per line">{{with .Package}}{{join .Includes "\n"}}{{end}}</textarea>
-    <span class="hint">One bullet a line.</span>
+  {{/* One field per bullet, not a textarea. These are a list the learner
+       reads as separate claims, and editing them as one block of text made
+       the order and the blank lines the owner's problem. */}}
+  <div class="field pt-1">
+    <span class="label">What's included</span>
+    <div class="lines" data-lines>
+      {{with .Package}}{{range .Includes}}
+      <div class="line" draggable="true" data-row>
+        {{template "grip" .}}
+        <input class="input" name="includes" value="{{.}}" placeholder="One thing they get">
+        <button class="line-x" type="button" data-remove-line aria-label="Remove this line">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      {{end}}{{end}}
+      <div class="line" draggable="true" data-row data-blank>
+        {{template "grip" .}}
+        <input class="input" name="includes" placeholder="One thing they get">
+        <button class="line-x" type="button" data-remove-line aria-label="Remove this line">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <button class="btn btn-quiet w-fit" type="button" data-add-line>
+      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      Add a line
+    </button>
+    <span class="hint">Drag to reorder. Empty lines are dropped.</span>
   </div>
 
   <div class="field">
@@ -276,7 +297,7 @@
            value="{{with .Package}}{{.Note}}{{end}}">
   </div>
 
-  <div class="flex flex-wrap gap-2">
+  <div class="shop-form-actions">
     <button class="btn" type="submit">{{if .Package}}Save{{else}}Add it{{end}}</button>
     <a class="btn btn-quiet" href="{{.Cancel}}">Cancel</a>
   </div>

@@ -187,6 +187,70 @@ func TestEditingAPackageChangesWhatTheShopWindowSays(t *testing.T) {
 	}
 }
 
+// Every row carries a Remove form. Wrapping the list in a form to carry
+// the drag order nested one form inside another, which HTML forbids: the
+// parser lets the inner </form> close the outer one, so the list ended
+// after its first row and Remove submitted the reorder instead.
+func TestTheShopListIsNotAFormAroundOtherForms(t *testing.T) {
+	s, h := testServer(t)
+	_, body := getCatalogue(t, h, signIn(t, s, "owner@owner.com"))
+
+	list := body[strings.Index(body, `data-sortable`):]
+	if to := strings.Index(list, "Add a lesson length"); to > 0 {
+		list = list[:to]
+	}
+	if strings.Contains(list, "<form class=\"sortable") {
+		t.Error("the sortable list is a form again; it contains Remove forms")
+	}
+	if n := strings.Count(list, "data-id="); n < 2 {
+		t.Errorf("only %d rows are inside the sortable list", n)
+	}
+}
+
+// The drag sends the whole arrangement, not a move. A stale tab naming a
+// row that has since gone must not lose the rest of the order.
+func TestReorderingSurvivesAnIdThatIsNoLongerThere(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+
+	_, body := getCatalogue(t, h, cookie)
+	ids := allRowIDs(lessonSection(body))
+	if len(ids) < 3 {
+		t.Skipf("need three lesson lengths, have %d", len(ids))
+	}
+
+	postCatalogue(t, h, cookie, url.Values{
+		"intent": {"order_services"},
+		"id":     {ids[2], "a-row-that-was-deleted", ids[0], ids[1]},
+	})
+
+	_, body = getCatalogue(t, h, cookie)
+	got := allRowIDs(lessonSection(body))
+	want := []string{ids[2], ids[0], ids[1]}
+	for i := range want {
+		if i >= len(got) || got[i] != want[i] {
+			t.Fatalf("order is %v, want %v", got, want)
+		}
+	}
+}
+
+func allRowIDs(body string) []string {
+	var out []string
+	rest := body
+	for {
+		at := strings.Index(rest, `data-id="`)
+		if at < 0 {
+			return out
+		}
+		rest = rest[at+len(`data-id="`):]
+		end := strings.Index(rest, `"`)
+		if end < 0 {
+			return out
+		}
+		out = append(out, rest[:end])
+	}
+}
+
 // firstEditID digs the row id out of the rendered Edit link beside a name.
 func firstEditID(t *testing.T, body, name string) string {
 	t.Helper()
@@ -239,4 +303,42 @@ func firstNote(body string) string {
 		end = len(body)
 	}
 	return body[at:end]
+}
+
+// The bullets are one field per line now. Blank ones are the owner
+// emptying a line rather than deleting it, and they must not become
+// empty bullets on the page.
+func TestPackageBulletsComeInAsSeparateFieldsAndKeepTheirOrder(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+
+	postCatalogue(t, h, cookie, url.Values{
+		"intent": {"package"}, "name": {"Line order"},
+		"price": {"100"}, "creditValue": {"120"},
+		"includes": {"Second thing", "", "  ", "First thing"},
+	})
+
+	r := httptest.NewRequest("GET", "/packages", nil)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+
+	at := strings.Index(body, "Line order")
+	if at < 0 {
+		t.Fatal("the package is not on the page")
+	}
+	rest := body[at:]
+	second, first := strings.Index(rest, "Second thing"), strings.Index(rest, "First thing")
+	if second < 0 || first < 0 {
+		t.Fatal("the bullets are missing")
+	}
+	if second > first {
+		t.Error("the bullets came out in the wrong order")
+	}
+	// Two bullets in all, so the two blank fields were dropped rather
+	// than rendered as empty list items.
+	item := rest[:strings.Index(rest, "Buy this")]
+	if n := strings.Count(item, "<li>"); n != 2 {
+		t.Errorf("the package shows %d bullets, want 2 — a blank field became one", n)
+	}
 }
