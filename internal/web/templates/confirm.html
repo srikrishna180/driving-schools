@@ -8,6 +8,20 @@
     {{if .TransmissionLabel}}<div class="row"><span class="grow">Transmission</span><span>{{.TransmissionLabel}}</span></div>{{end}}
     <div class="row"><span class="grow">Price</span><strong>{{money .Price}}</strong></div>
   </div>
+  {{/*
+  Stripe's library loads here, on the page, and not in the fragment that
+  replaces #checkout.
+
+  It used to sit beside the inline script inside that fragment, which works
+  on an ordinary page load — the browser will not run an inline script until
+  the external one above it has arrived — but not through a swap. htmx
+  re-creates both script elements to make them execute, and a dynamically
+  inserted external script is async: the inline one ran immediately, called
+  Stripe() before the library existed, and died. The card form never
+  mounted and the Pay button never got its click handler, so the whole
+  payment step looked like a button that did nothing.
+  */}}
+  <script src="https://js.stripe.com/v3/"></script>
   <div id="checkout">{{template "confirm-form" .}}</div>
 </section>
 {{end}}
@@ -91,9 +105,25 @@
   rendered server-side — it mounts an iframe so card details never touch
   this origin, which is the entire point of using it.
 */}}
-<script src="https://js.stripe.com/v3/"></script>
 <script>
   (function () {
+    // The page loaded the library before this fragment arrived. Waiting
+    // rather than assuming: if a swap ever wins that race, a spinner that
+    // resolves beats a ReferenceError nobody sees but the console.
+    if (window.Stripe) return start();
+    var waited = 0;
+    var poll = setInterval(function () {
+      if (window.Stripe) {
+        clearInterval(poll);
+        start();
+      } else if ((waited += 100) > 10000) {
+        clearInterval(poll);
+        document.getElementById('pay-error').textContent =
+          "Card payment couldn't load. Please refresh the page, or call us to book.";
+      }
+    }, 100);
+
+    function start() {
     var stripe = Stripe({{.PublishableKey}});
     var elements = stripe.elements({ clientSecret: {{.ClientSecret}} });
     elements.create('payment', {
@@ -118,6 +148,7 @@
         }
       });
     });
+    }
   })();
 </script>
 {{end}}
