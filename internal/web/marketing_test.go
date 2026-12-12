@@ -350,10 +350,10 @@ func TestThePublishedTermsMatchWhatIsCharged(t *testing.T) {
 	h.ServeHTTP(w, r)
 	body := w.Body.String()
 
-	if len(s.cfg.CancellationTiers) == 0 {
+	if len(s.school().CancellationTiers) == 0 {
 		t.Fatal("no cancellation scale is configured")
 	}
-	for _, tier := range s.cfg.CancellationTiers {
+	for _, tier := range s.school().CancellationTiers {
 		hours := strconv.FormatFloat(tier.WithinHours, 'g', -1, 64) + " hours"
 		fee := domain.FormatFee(tier.FeeType, tier.FeeValue)
 		if !strings.Contains(body, hours) {
@@ -369,10 +369,10 @@ func TestTheChargeAtEachPublishedStepIsWhatTheTermsSay(t *testing.T) {
 	// Walks the configured scale and checks the money, so changing the
 	// config changes both the page and this expectation together.
 	s, _ := testServer(t)
-	policy := domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers}
+	policy := domain.CancellationPolicy{Tiers: s.school().CancellationTiers}
 
 	const price = 100
-	for _, tier := range s.cfg.CancellationTiers {
+	for _, tier := range s.school().CancellationTiers {
 		// Just inside this tier's window.
 		got := domain.CancellationFee(policy, price, tier.WithinHours-0.1)
 

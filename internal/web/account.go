@@ -205,7 +205,7 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 
 	view.Credit, _ = booking.AvailableBalance(s.db, c.TenantID, c.ClientID)
 
-	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.cfg.CancellationTiers)
+	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.school().CancellationTiers)
 	if err == nil {
 		view.Policy = domain.DescribePolicy(policy)
 	}
@@ -276,7 +276,7 @@ func (s *Server) handleCancelOwnBooking(w http.ResponseWriter, r *http.Request) 
 
 	view, _ := s.buildAccountView(r, "bookings")
 
-	out, err := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+	out, err := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.school().CancellationTiers)
 	if err != nil {
 		view.Error = err.Error()
 		renderNamed(w, r, "my-bookings", view, http.StatusConflict)

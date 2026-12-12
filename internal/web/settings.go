@@ -103,7 +103,7 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		Error:      errMsg,
 	}
 
-	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	tiers := append([]domain.FeeTier(nil), s.school().CancellationTiers...)
 	for i := 0; i < len(tiers); i++ {
 		for j := i + 1; j < len(tiers); j++ {
 			if tiers[j].WithinHours > tiers[i].WithinHours {
@@ -112,7 +112,7 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		}
 	}
 	v.Cancellation = tiers
-	v.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers})
+	v.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.school().CancellationTiers})
 
 	// Deactivated staff are listed too: history keeps naming them, and
 	// taking somebody back has to be possible from here.
@@ -255,7 +255,7 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		zone := s.timezone()
 		today := domain.TodayIn(zone, s.now())
 		res, err := booking.CancelForLeave(s.db, id, today, theEndOfTime,
-			actorFor(st), s.now(), zone, s.cfg.CancellationTiers)
+			actorFor(st), s.now(), zone, s.school().CancellationTiers)
 		if err != nil {
 			redraw("", "Couldn't cancel their lessons.", http.StatusInternalServerError)
 			return

@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/catalog"
 	"github.com/srikrishna180/driving-schools/internal/config"
 )
@@ -61,8 +62,19 @@ func (s *Server) school() config.School {
 		return out
 	}
 
+	// The cancellation scale rides along in the same cache. It is read on
+	// the same pages, changes as rarely, and is wanted in the same shape
+	// — a second cache for three rows would only be a second thing to
+	// forget to invalidate.
+	tiers, err := booking.LoadTiers(s.db, tenantID, s.cfg.CancellationTiers)
+	if err != nil {
+		slog.Error("cancellation tiers: could not load, using the configured ones", "err", err)
+		return out
+	}
+
 	out.Services = catalog.Plain(services)
 	out.Packages = catalog.PlainPackages(packages)
+	out.CancellationTiers = booking.Plain(tiers)
 	s.catalogue.school = out
 	s.catalogue.loaded = true
 	return out

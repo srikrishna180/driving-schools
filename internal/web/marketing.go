@@ -413,10 +413,10 @@ func (s *Server) handleSiteTerms(w http.ResponseWriter, r *http.Request) {
 		"The terms you agree to when booking a lesson with "+s.content.Name+".")
 
 	// Widest window first, which is the order a customer meets them.
-	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	tiers := append([]domain.FeeTier(nil), s.school().CancellationTiers...)
 	sort.Slice(tiers, func(i, j int) bool { return tiers[i].WithinHours > tiers[j].WithinHours })
 	p.Cancellation = tiers
-	p.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers})
+	p.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.school().CancellationTiers})
 
 	s.renderSite(w, r, p)
 }
