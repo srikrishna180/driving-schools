@@ -203,3 +203,25 @@ func TestYouCannotHandTheSchoolToSomebodyRemoved(t *testing.T) {
 		t.Errorf("the refusal did not explain itself: %s", w.Body.String())
 	}
 }
+
+// .tick is the 18px checkbox style. It had been put on the <label> that
+// wraps a checkbox, which sized the label to 18px too — so "Automatic"
+// and "Manual" were printed on top of one another in the team list.
+func TestTheTransmissionTicksAreNotStackedOnTopOfEachOther(t *testing.T) {
+	s, h := testServer(t)
+	r := httptest.NewRequest("GET", "/settings", nil)
+	r.AddCookie(signIn(t, s, "owner@owner.com"))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+
+	if strings.Contains(body, `<label class="tick">`) {
+		t.Error("the checkbox style is on the label; its words will overlap")
+	}
+	if !strings.Contains(body, `class="check"`) {
+		t.Error("the checkbox-and-words wrapper is missing")
+	}
+	if !strings.Contains(body, "Teaches in") {
+		t.Error("the transmission ticks have no heading, so the two boxes say nothing")
+	}
+}

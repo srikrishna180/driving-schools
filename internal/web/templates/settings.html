@@ -1,5 +1,5 @@
 {{define "settings"}}
-<section class="stack">
+<section class="form-measure grid gap-5">
   <h1 class="page-title">Settings</h1>
 
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
@@ -41,7 +41,7 @@
   <div class="card">
     <div class="card-head"><span class="card-title">School</span></div>
     <div class="card-body">
-      <form hx-post="/settings" hx-target="#main" class="stack-sm">
+      <form hx-post="/settings" hx-target="#main" class="grid gap-4">
         <input type="hidden" name="intent" value="school">
         <div class="field">
           <label class="label" for="name">Name</label>
@@ -50,10 +50,10 @@
         <div class="field">
           <label class="label" for="timezone">Timezone</label>
           <input class="input" id="timezone" name="timezone" value="{{.Timezone}}" required>
-          <p class="muted">Every stored time is wall-clock in this zone. Changing it
+          <p class="hint">Every stored time is wall-clock in this zone. Changing it
             re-reads existing bookings in the new zone rather than moving them.</p>
         </div>
-        <div class="actions"><button class="btn" type="submit">Save</button></div>
+        <div class="flex"><button class="btn" type="submit">Save</button></div>
       </form>
     </div>
   </div>
@@ -61,45 +61,25 @@
   <div class="card">
     <div class="card-head">
       <span class="card-title">Team</span>
-      <a class="muted" style="margin-left:auto" href="/team">Invite someone</a>
+      <a class="ml-auto text-[13px] font-medium text-accent-ink hover:underline" href="/team">Invite someone</a>
     </div>
-    <div class="rows">
+    <div class="divide-y divide-line">
       {{range .Team}}
-      <div class="row day-row">
-        <span class="grow">
-          <strong>{{.Name}}</strong>
-          {{if eq .Role "owner"}}<span class="pill pill-good">owner</span>{{end}}
-          {{if .Deactivated}}<span class="pill pill-bad">removed</span>{{end}}
-          {{if .Self}}<span class="pill">you</span>{{end}}
-          <br><span class="muted">{{.Email}}</span>
-        </span>
-
-        {{if not .Deactivated}}
-        <form hx-post="/settings" hx-target="#main" class="pair">
-          <input type="hidden" name="intent" value="rate">
-          <input type="hidden" name="instructor" value="{{.ID}}">
-          <input class="time-input" style="width:8ch" name="rate" inputmode="decimal"
-                 value="{{printf "%.2f" .HourlyRate}}" aria-label="Hourly rate for {{.Name}}">
-          <button class="btn btn-quiet" type="submit">Save rate</button>
-        </form>
-
-        {{if .Transmissions}}
-        {{/* An instructor teaches in the car they own, so this decides
-             who the booking page can offer for a manual lesson. Both
-             ticked, or neither, means no restriction. */}}
-        <form hx-post="/settings" hx-target="#main" class="pair">
-          <input type="hidden" name="intent" value="transmissions">
-          <input type="hidden" name="instructor" value="{{.ID}}">
-          {{range .Transmissions}}
-          <label class="tick">
-            <input type="checkbox" name="tx-{{.Value}}" {{if .On}}checked{{end}}>
-            <span>{{.Label}}</span>
-          </label>
-          {{end}}
-          <button class="btn btn-quiet" type="submit">Save</button>
-        </form>
-        {{end}}
-        {{end}}
+      {{/* Person on the left, their settings on the right, each group
+           under its own label. Unlabelled, the two transmission ticks
+           were a pair of boxes with "Automatic" and "Manual" printed on
+           top of one another — .tick is an 18px checkbox style and it
+           had been put on the <label> that wraps one. */}}
+      <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 px-[18px] py-4">
+        <div class="min-w-[12rem] grow">
+          <p class="flex flex-wrap items-center gap-2">
+            <strong class="text-[14.5px]">{{.Name}}</strong>
+            {{if eq .Role "owner"}}<span class="pill pill-accent">Owner</span>{{end}}
+            {{if .Deactivated}}<span class="pill pill-bad">Removed</span>{{end}}
+            {{if .Self}}<span class="pill">You</span>{{end}}
+          </p>
+          <p class="mt-0.5 text-[12.5px] text-ink-2">{{.Email}}</p>
+        </div>
 
         {{if .Deactivated}}
         <form hx-post="/settings" hx-target="#main">
@@ -108,9 +88,44 @@
           <button class="btn btn-quiet" type="submit"
                   hx-confirm="Bring {{.Name}} back? They return with a blank working week.">Bring back</button>
         </form>
-        {{else if not .Self}}
-          {{if ne .Role "owner"}}
-          <form hx-post="/settings" hx-target="#main" class="pair">
+        {{else}}
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-4">
+          <div class="grid gap-1.5">
+            <span class="label">Hourly rate</span>
+            <form hx-post="/settings" hx-target="#main" class="flex items-center gap-2">
+              <input type="hidden" name="intent" value="rate">
+              <input type="hidden" name="instructor" value="{{.ID}}">
+              <span class="money-field">
+                <span class="money-sign" aria-hidden="true">$</span>
+                <input class="money-amount" name="rate" inputmode="decimal"
+                       value="{{printf "%.2f" .HourlyRate}}" aria-label="Hourly rate for {{.Name}}">
+              </span>
+              <button class="btn btn-quiet" type="submit">Save</button>
+            </form>
+          </div>
+
+          {{if .Transmissions}}
+          {{/* An instructor teaches in the car they own, so this decides
+               who the booking page can offer for a manual lesson. Both
+               ticked, or neither, means no restriction. */}}
+          <div class="grid gap-1.5">
+            <span class="label">Teaches in</span>
+            <form hx-post="/settings" hx-target="#main" class="flex flex-wrap items-center gap-3">
+              <input type="hidden" name="intent" value="transmissions">
+              <input type="hidden" name="instructor" value="{{.ID}}">
+              {{range .Transmissions}}
+              <label class="check">
+                <input class="tick" type="checkbox" name="tx-{{.Value}}" {{if .On}}checked{{end}}>
+                <span>{{.Label}}</span>
+              </label>
+              {{end}}
+              <button class="btn btn-quiet" type="submit">Save</button>
+            </form>
+          </div>
+          {{end}}
+
+          {{if and (not .Self) (ne .Role "owner")}}
+          <form hx-post="/settings" hx-target="#main" class="flex items-center gap-2">
             <input type="hidden" name="instructor" value="{{.ID}}">
             <button class="btn btn-quiet" type="submit" name="intent" value="transfer"
                     hx-confirm="Hand the school to {{.Name}}? You lose owner access immediately, and only they can transfer it back.">Make owner</button>
@@ -118,6 +133,7 @@
                     hx-confirm="Remove {{.Name}}? Their future availability is cleared and they can no longer sign in. Past lessons still name them.">Remove</button>
           </form>
           {{end}}
+        </div>
         {{end}}
       </div>
       {{end}}

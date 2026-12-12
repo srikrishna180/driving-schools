@@ -1,47 +1,83 @@
 {{define "team"}}
-<section class="stack">
-  <h1 class="page-title">Team</h1>
+<section class="form-measure grid gap-5">
+  <header class="grid gap-1">
+    <h1 class="page-title">Team</h1>
+    <p class="max-w-[68ch] text-[13.5px] text-ink-2">
+      Everyone who can sign in. Rates, removals and ownership live in
+      <a class="link" href="/settings">Settings</a>; this page is for seeing who is
+      here and asking somebody new to join.
+    </p>
+  </header>
 
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
-  <div class="card rows">
-    {{range .Team}}
-    <div class="row">
-      <span class="grow">
-        <strong>{{.Name}}</strong>{{if .Deactivated}} <span class="pill">removed</span>{{end}}<br>
-        <span class="muted">{{.Email}}</span>
-      </span>
-      <span class="pill{{if eq .Role "owner"}} pill-good{{end}}">{{.Role}}</span>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Staff</span>
+      <span class="text-[12.5px] text-ink-3">{{len .Team}} {{plural (len .Team) "person" "people"}}</span>
     </div>
-    {{end}}
+    <div class="rows">
+      {{range .Team}}
+      <div class="row">
+        <span class="grow">
+          <span class="flex flex-wrap items-center gap-2">
+            <strong class="text-[14px]">{{.Name}}</strong>
+            {{if .Deactivated}}<span class="pill pill-bad">Removed</span>{{end}}
+          </span>
+          <a class="mt-0.5 block text-[12.5px] text-ink-2 hover:text-ink" href="mailto:{{.Email}}">{{.Email}}</a>
+        </span>
+        <span class="pill{{if eq .Role "owner"}} pill-accent{{end}}">{{status .Role}}</span>
+      </div>
+      {{end}}
+    </div>
   </div>
 
   {{if .Pending}}
-  <h2 class="section-title">Invited, not yet joined</h2>
-  <div class="card rows">
-    {{range .Pending}}
-    <div class="row">
-      <span class="grow muted">{{.Email}}</span>
-      <span class="pill">{{.Role}}</span>
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Invited, not yet joined</span>
     </div>
-    {{end}}
+    <div class="rows">
+      {{range .Pending}}
+      <div class="row">
+        <span class="grow text-[13.5px] text-ink-2">{{.Email}}</span>
+        <span class="pill">{{status .Role}}</span>
+      </div>
+      {{end}}
+    </div>
   </div>
   {{end}}
 
-  <div class="card stack">
-    <h2 class="section-title">Invite somebody</h2>
-    <p class="muted">They'll get a link that works once and expires in a week. It only
-      works for the address you enter here.</p>
-    <form class="stack-sm" method="post" action="/team"
-          hx-post="/team" hx-target="#main">
-      <input class="input" type="email" name="email" required placeholder="their@email.com">
-      <select class="input" name="role" aria-label="Role">
-        <option value="instructor">Instructor</option>
-        <option value="owner">Owner</option>
-      </select>
-      <button class="btn" type="submit">Send invitation</button>
-    </form>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Invite somebody</span></div>
+    <div class="card-body">
+      <p class="mb-4 max-w-[60ch] text-[13px] leading-snug text-ink-2">
+        They’ll get a link that works once and expires in a week. It only works for
+        the address you enter here.
+      </p>
+      {{/* The two fields side by side and the button sized to its label.
+           Stacked full width, a 1080px form asked for an email address
+           in a box wide enough for a paragraph. */}}
+      <form class="grid gap-4" method="post" action="/team"
+            hx-post="/team" hx-target="#main">
+        <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+          <div class="field">
+            <label class="label" for="invite-email">Email address</label>
+            <input class="input" id="invite-email" type="email" name="email" required
+                   autocomplete="off" placeholder="their@email.com">
+          </div>
+          <div class="field">
+            <label class="label" for="invite-role">Role</label>
+            <select class="input" id="invite-role" name="role">
+              <option value="instructor">Instructor</option>
+              <option value="owner">Owner</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex"><button class="btn" type="submit">Send invitation</button></div>
+      </form>
+    </div>
   </div>
 </section>
 {{end}}
