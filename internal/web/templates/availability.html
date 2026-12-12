@@ -51,7 +51,7 @@
     </p>
   </header>
 
-  <form class="card" method="post" action="/availability"
+  <form class="card week-table" method="post" action="/availability"
         hx-post="/availability" hx-target="#main">
     <input type="hidden" name="intent" value="save_week">
 
@@ -77,7 +77,7 @@
           {{.Name}}
         </label>
 
-        <div class="stack-field lg:block">
+        <div class="stack-field">
           <span class="week-tag">Hours</span>
           <span class="week-field">
             {{template "time-select" dict "name" (printf "start-%d" .DayOfWeek) "value" .StartTime "label" (printf "%s starts at" .Name)}}
@@ -86,7 +86,7 @@
           </span>
         </div>
 
-        <div class="stack-field lg:block">
+        <div class="stack-field">
           <span class="week-tag">Lesson</span>
           <span class="week-field">
             <select class="time-select" name="slot-{{.DayOfWeek}}" aria-label="{{.Name}} slot length">
@@ -98,7 +98,7 @@
           </span>
         </div>
 
-        <div class="stack-field lg:block">
+        <div class="stack-field">
           <span class="week-tag">Break</span>
           <span class="week-field">
             <label class="flex shrink-0 items-center gap-2 text-[13px] text-ink-2">
