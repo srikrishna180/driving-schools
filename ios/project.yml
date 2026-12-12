@@ -1,0 +1,57 @@
+# The Xcode project is generated from this file, never edited by hand.
+#
+# A .xcodeproj is a merge conflict waiting to happen and tells you nothing
+# in a diff. This says the same thing in thirty readable lines, and
+# `xcodegen generate` rebuilds the project from it — so a file added to the
+# ios/DriveAcademy directory is in the build without anybody remembering to
+# tick a box.
+name: DriveAcademy
+options:
+  bundleIdPrefix: au.driveacademy
+  createIntermediateGroups: true
+  deploymentTarget:
+    iOS: "18.0"
+  # Nothing is signed in here. Signing is the one thing the person running
+  # this has to choose for themselves — their own team, in Xcode — so the
+  # file does not pretend to know it.
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  DriveAcademy:
+    type: application
+    platform: iOS
+    sources:
+      - path: DriveAcademy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: au.driveacademy.staff
+        PRODUCT_NAME: Drive Academy
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    info:
+      path: DriveAcademy/Info.plist
+      properties:
+        CFBundleDisplayName: Drive Academy
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # The server this build talks to by default. Overridable on the
+        # Settings screen, because the one thing every developer does on
+        # day one is point it at their own machine.
+        APIBaseURL: http://localhost:5173
+        # Development only, and the narrow key rather than
+        # NSAllowsArbitraryLoads: a Go server on a laptop speaks plain
+        # http, and this permits exactly that and nothing else.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true

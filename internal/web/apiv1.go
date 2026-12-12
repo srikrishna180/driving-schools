@@ -509,15 +509,16 @@ func (s *Server) handleAppClient(w http.ResponseWriter, r *http.Request) {
 			ServiceAddress: l.Address, Mine: l.Mine,
 			Past: domain.IsPast(l.StartTime, tz, now),
 		}
+		// Lessons that actually happened. Not len(Past): that counts the
+		// ones they cancelled and the ones they did not turn up to, and
+		// "5 lessons taken" when two never ran is a figure somebody
+		// quotes back at you. Counted by status rather than by which
+		// list it lands in, so a lesson marked done early still counts.
+		if l.Status == "completed" {
+			out.Taken++
+		}
 		if b.Past {
 			out.Past = append(out.Past, b)
-			// Lessons that actually happened. len(Past) is a different
-			// number — it counts the ones they cancelled and the ones they
-			// did not turn up to, and "5 lessons taken" when two never ran
-			// is a figure somebody quotes back at you.
-			if l.Status == "completed" {
-				out.Taken++
-			}
 		} else {
 			out.Upcoming = append(out.Upcoming, b)
 		}

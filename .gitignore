@@ -21,3 +21,10 @@ dist/
 build/
 .react-router/
 .vercel/
+
+# Xcode. The .xcodeproj IS committed — it is generated from
+# ios/project.yml, and committing it means opening the app in Xcode needs
+# no extra tool installed first. Its per-user state is not.
+xcuserdata/
+*.xcuserstate
+ios/DerivedData/
