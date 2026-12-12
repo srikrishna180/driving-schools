@@ -31,6 +31,10 @@ type serviceView struct {
 	Name    string
 	Minutes int
 	Price   float64
+	// Description is the owner's optional line under the name. It arrived
+	// with the editable catalogue: a school that sells "2 hour lesson" at
+	// a discount wants to say so where the choice is made.
+	Description string
 }
 
 // bookView is everything the booking page renders. Built entirely in the
@@ -160,9 +164,10 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 	services := make([]serviceView, 0, len(s.school().Services))
 	for _, svc := range s.school().Services {
 		services = append(services, serviceView{
-			Name:    svc.Name,
-			Minutes: svc.Minutes,
-			Price:   config.PriceForService(svc, selected.HourlyRate),
+			Name:        svc.Name,
+			Minutes:     svc.Minutes,
+			Price:       config.PriceForService(svc, selected.HourlyRate),
+			Description: svc.Description,
 		})
 	}
 

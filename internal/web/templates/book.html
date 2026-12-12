@@ -41,16 +41,22 @@
   </div>
   {{end}}
 
+  {{/* Cards rather than chips: this is the one choice on the page that
+       costs money, and a price tucked inside a pill is read as a label
+       rather than as the thing being chosen. Transmission and instructor
+       stay chips — neither changes what is charged. */}}
   <div class="field">
     <span class="label">Lesson length</span>
-    <div class="chips">
+    <div class="pick-row">
       {{range .Services}}
-      <a class="chip{{if eq .Minutes $.Minutes}} chip-on{{end}}"
+      <a class="pick{{if eq .Minutes $.Minutes}} pick-on{{end}}"
          href="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
          hx-get="/book?instructor={{$.InstructorID}}&minutes={{.Minutes}}{{if $.Date}}&date={{$.Date}}{{end}}{{if $.Transmission}}&transmission={{$.Transmission}}{{end}}"
          hx-target="#main" hx-push-url="true"
          {{if eq .Minutes $.Minutes}}aria-current="true"{{end}}>
-        {{.Name}} <span class="chip-note tabular">{{money .Price}}</span>
+        <span class="pick-name">{{.Name}}</span>
+        <span class="pick-price tabular">{{money .Price}}</span>
+        {{if .Description}}<span class="pick-note">{{.Description}}</span>{{end}}
       </a>
       {{end}}
     </div>

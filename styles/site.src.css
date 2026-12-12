@@ -949,3 +949,78 @@ p { text-wrap: pretty; }
      state and not another item in the list. */
   .shop-form { @apply grid gap-4 border-l-2 border-accent bg-surface-2 px-[18px] py-5; }
 }
+
+/*
+ * The package catalogue.
+ */
+@layer components {
+  .back-link {
+    @apply inline-flex w-fit items-center gap-1.5 text-[12.5px] font-medium text-ink-2 transition-colors;
+  }
+  .back-link:hover { @apply text-ink; }
+
+  /* auto-fit rather than a fixed column count: the same grid serves the
+     marketing site at full width and this app inside a sidebar, and a
+     hard lg:grid-cols-3 gives the second case three 240px columns. */
+  .pack-grid {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  }
+
+  /* A column, so the button can be pushed to the bottom with mt-auto.
+     Without it a package with four bullets sat its Buy button a hundred
+     pixels below its neighbour's and the row read as a broken layout. */
+  .pack {
+    @apply flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-xs transition-shadow;
+  }
+  .pack:hover { @apply shadow-sm; }
+
+  /* A floor so the price bands line up across a row. Without it a
+     two-line blurb pushed one card's price 18px below its neighbour's,
+     and a price list whose prices are not on one line is harder to
+     compare than a plain table. */
+  .pack-head  { @apply min-h-[92px] px-5 pb-3 pt-5; }
+  .pack-name  { @apply font-head text-[16px] font-bold leading-tight; }
+  .pack-blurb { @apply mt-1 text-[12.5px] leading-snug text-ink-2; }
+
+  .pack-price {
+    @apply flex items-end justify-between gap-3 border-y border-line bg-surface-2 px-5 py-3.5;
+  }
+  .pack-amount { @apply font-mono text-[24px] font-semibold leading-none tabular-nums; }
+  .pack-worth  { @apply text-right; }
+
+  .pack-list { @apply grid gap-2 px-5 py-4; }
+  .pack-list li { @apply flex items-start gap-2 text-[12.5px] leading-snug text-ink-2; }
+  .pack-list svg { @apply mt-[3px] h-3.5 w-3.5 shrink-0 text-good; }
+
+  /* mt-auto is what pins this to the bottom of a card taller than its
+     own content. */
+  .pack-foot { @apply mt-auto grid gap-3 px-5 pb-5 pt-1; }
+  .pack-note { @apply text-[11.5px] leading-snug text-ink-3; }
+}
+
+/*
+ * Picking a lesson length: the one choice on the booking page that costs
+ * money, so it gets cards instead of chips. A price tucked inside a pill
+ * reads as a label on the option rather than as the thing being chosen.
+ */
+@layer components {
+  .pick-row {
+    @apply grid gap-2.5;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+  .pick {
+    @apply grid gap-0.5 rounded-xl border border-line bg-surface px-4 py-3 transition-all;
+  }
+  .pick:hover { @apply border-line-firm bg-surface-2; }
+  .pick-name  { @apply text-[13px] font-semibold leading-tight; }
+  .pick-price { @apply font-mono text-[17px] font-semibold leading-tight; }
+  .pick-note  { @apply text-[11.5px] leading-snug text-ink-3; }
+
+  .pick-on {
+    @apply border-accent bg-accent-soft;
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
+  .pick-on .pick-price { @apply text-accent-ink; }
+  .pick-on:hover { @apply bg-accent-soft; }
+}

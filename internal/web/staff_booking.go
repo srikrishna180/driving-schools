@@ -103,9 +103,10 @@ func (s *Server) buildNewBooking(r *http.Request, message, errMsg string) (newBo
 	services := make([]serviceView, 0, len(s.school().Services))
 	for _, svc := range s.school().Services {
 		services = append(services, serviceView{
-			Name:    svc.Name,
-			Minutes: svc.Minutes,
-			Price:   config.PriceForService(svc, selected.HourlyRate),
+			Name:        svc.Name,
+			Minutes:     svc.Minutes,
+			Price:       config.PriceForService(svc, selected.HourlyRate),
+			Description: svc.Description,
 		})
 	}
 
