@@ -74,3 +74,31 @@ func TestTheLoginPageExplainsWhyGoogleRefusedStaff(t *testing.T) {
 		t.Errorf("got %d, want 200", w.Code)
 	}
 }
+
+// Signing in with Google sent people to an empty returnTo, and
+// http.Redirect resolves an empty relative URL against the request's own
+// directory: every learner who used the button landed on
+// /api/auth/callback/ and got the 404 page.
+func TestSigningInWithNowhereToGoLandsSomewhereReal(t *testing.T) {
+	s, _ := testServer(t)
+
+	var learner, staff string
+	if err := s.db.QueryRow(
+		`SELECT id FROM user WHERE email = 'user1@user1.com'`).Scan(&learner); err != nil {
+		t.Skipf("no learner in the fixture: %v", err)
+	}
+	if err := s.db.QueryRow(
+		`SELECT id FROM user WHERE email = 'owner@owner.com'`).Scan(&staff); err != nil {
+		t.Skipf("no owner in the fixture: %v", err)
+	}
+
+	if got := s.afterLogin(learner, ""); got != "/my-bookings" {
+		t.Errorf("a learner with no returnTo goes to %q, want /my-bookings", got)
+	}
+	if got := s.afterLogin(staff, ""); got != "/dashboard" {
+		t.Errorf("staff with no returnTo go to %q, want /dashboard", got)
+	}
+	if got := s.afterLogin(learner, "/book"); got != "/book" {
+		t.Errorf("an explicit returnTo was dropped: %q", got)
+	}
+}

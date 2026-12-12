@@ -97,9 +97,15 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// afterLogin, the same as the password form, rather than returnTo
+	// raw. returnTo is empty whenever nobody asked for a particular page,
+	// and http.Redirect resolves an empty relative URL against the
+	// request's own directory — so signing in landed people on
+	// /api/auth/callback/, which is a 404 with no clue in it.
+	//
 	// A browser redirect, not hx.SeeOther: this arrives as a top-level
 	// navigation from Google, never as an htmx request.
-	http.Redirect(w, r, returnTo, http.StatusFound)
+	http.Redirect(w, r, s.afterLogin(userID, returnTo), http.StatusFound)
 }
 
 // isStaffEmail reports whether an active instructor holds this address.
