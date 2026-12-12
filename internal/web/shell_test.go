@@ -74,3 +74,28 @@ func TestEveryRailIconCanSayWhatItIs(t *testing.T) {
 		}
 	}
 }
+
+// The lessons list rendered the status column straight from the database,
+// so "no_show" appeared on screen with its underscore beside properly
+// written English.
+func TestTheLessonsListSpellsItsStatuses(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "owner@owner.com")
+	id, _ := seedBooking(t, s, "user2@user2.com", -6)
+	if _, err := s.db.Exec(`UPDATE bookings SET status = 'no_show' WHERE id = ?`, id); err != nil {
+		t.Fatalf("seeding a no-show: %v", err)
+	}
+
+	r := httptest.NewRequest("GET", "/bookings", nil)
+	r.AddCookie(cookie)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	body := w.Body.String()
+
+	if !strings.Contains(body, "No show") {
+		t.Error("the status is not spelled out on the lessons list")
+	}
+	if strings.Contains(body, ">no_show<") {
+		t.Error("the raw column value is on screen")
+	}
+}

@@ -843,3 +843,44 @@ p { text-wrap: pretty; }
      had been pulled to the height of the taller one next to it. */
   .cols { @apply items-start; }
 }
+
+/*
+ * The lessons table.
+ */
+@layer components {
+  .booking-table { @apply w-full border-collapse text-sm; }
+  .booking-table thead tr {
+    @apply border-b border-line bg-surface-3;
+  }
+  .booking-table th {
+    @apply px-4 py-3 text-left align-middle text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-3;
+  }
+  .booking-table tbody tr {
+    @apply border-b border-line transition-colors last:border-b-0 hover:bg-surface-2;
+  }
+  .booking-table td { @apply px-4 py-3 align-middle; }
+  /* The actions column hugs the right. Left to the browser it took a
+     share of the table, so every row without buttons — most of them —
+     left a hole where the right edge should have been. */
+  .booking-table td:last-child,
+  .booking-table th:last-child { @apply w-px whitespace-nowrap pl-6 text-right; }
+
+  /* Amount and button as one control. Separately they read as a stray
+     number box sitting next to a red button. */
+  .refund-group {
+    @apply inline-flex items-stretch overflow-hidden rounded-[10px] border border-line bg-surface shadow-xs;
+  }
+  .refund-sign {
+    @apply flex items-center border-r border-line bg-surface-2 px-2 text-[12px] font-semibold text-ink-3;
+  }
+  .refund-amount {
+    @apply w-[7ch] border-0 bg-transparent px-2 text-[13px] text-ink outline-none placeholder:text-ink-3;
+  }
+  .refund-go {
+    @apply border-l border-line px-3 text-[13px] font-semibold text-crit transition-colors hover:bg-crit-soft;
+  }
+  .refund-group:focus-within {
+    @apply border-accent;
+    box-shadow: 0 0 0 3px var(--color-accent-soft);
+  }
+}

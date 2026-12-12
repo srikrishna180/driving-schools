@@ -59,7 +59,7 @@
         </div>
         <div class="shrink-0 text-right">
           <p class="font-mono text-sm font-semibold tabular">{{money .Price}}</p>
-          <span class="pill mt-1{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
+          <span class="mt-1 inline-block">{{template "status-pill" .Status}}</span>
         </div>
       </div>
       {{template "booking-actions" dict "Row" . "Staff" $.Staff}}
@@ -67,33 +67,45 @@
     {{end}}
   </div>
 
-  <div class="hidden overflow-hidden rounded-xl border border-line bg-surface lg:block">
-    <table class="w-full text-sm">
+  {{/* The widths are declared rather than left to the browser. Letting
+       content size them gave "When" and "Learner" whatever they wanted
+       and squeezed Status against a column of buttons; the actions
+       column in particular has to hug the right edge, or every row
+       without buttons leaves a hole where the alignment should be. */}}
+  <div class="hidden rounded-xl border border-line bg-surface lg:block">
+    <table class="booking-table">
+      <colgroup>
+        <col class="w-[17%]">
+        <col class="w-[28%]">
+        {{if .Staff.IsOwner}}<col class="w-[13%]">{{end}}
+        <col class="w-[8%]">
+        <col class="w-[10%]">
+      </colgroup>
       <thead>
-        <tr class="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-3">
-          <th class="px-4 py-2.5 font-semibold">When</th>
-          <th class="px-4 py-2.5 font-semibold">Learner</th>
-          {{if .Staff.IsOwner}}<th class="px-4 py-2.5 font-semibold">Instructor</th>{{end}}
-          <th class="px-4 py-2.5 text-right font-semibold">Price</th>
-          <th class="px-4 py-2.5 font-semibold">Status</th>
-          <th class="px-4 py-2.5"><span class="sr-only">Actions</span></th>
+        <tr>
+          <th>When</th>
+          <th>Learner</th>
+          {{if .Staff.IsOwner}}<th>Instructor</th>{{end}}
+          <th class="text-right">Price</th>
+          <th>Status</th>
+          <th><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-line">
+      <tbody>
         {{range .Rows}}
-        <tr class="transition-colors hover:bg-surface-2">
-          <td class="whitespace-nowrap px-4 py-3 font-medium">{{formatDateTime .StartTime}}</td>
-          <td class="px-4 py-3">
+        <tr>
+          <td class="whitespace-nowrap font-medium">{{formatDateTime .StartTime}}</td>
+          <td>
             {{.ClientName}}
             {{if .Transmission}}<span class="pill ml-1.5 align-middle">{{.Transmission}}</span>{{end}}
-            {{if .ServiceAddress}}<span class="block text-xs text-ink-3">{{.ServiceAddress}}</span>{{end}}
+            {{/* One line. Wrapped, a long address made its row twice the
+                 height of its neighbours and the list stopped scanning. */}}
+            {{if .ServiceAddress}}<span class="mt-0.5 block truncate text-xs text-ink-3" title="{{.ServiceAddress}}">{{.ServiceAddress}}</span>{{end}}
           </td>
-          {{if $.Staff.IsOwner}}<td class="px-4 py-3 text-ink-2">{{.InstructorName}}</td>{{end}}
-          <td class="whitespace-nowrap px-4 py-3 text-right font-mono tabular">{{money .Price}}</td>
-          <td class="px-4 py-3">
-            <span class="pill{{if eq .Status "confirmed"}} pill-good{{else if eq .Status "no_show"}} pill-bad{{end}}">{{.Status}}</span>
-          </td>
-          <td class="px-4 py-3">{{template "booking-actions" dict "Row" . "Staff" $.Staff}}</td>
+          {{if $.Staff.IsOwner}}<td class="text-ink-2">{{.InstructorName}}</td>{{end}}
+          <td class="whitespace-nowrap text-right font-mono tabular">{{money .Price}}</td>
+          <td>{{template "status-pill" .Status}}</td>
+          <td class="w-px whitespace-nowrap">{{template "booking-actions" dict "Row" . "Staff" $.Staff}}</td>
         </tr>
         {{end}}
       </tbody>
@@ -108,9 +120,9 @@
 */}}
 {{define "booking-actions"}}
 {{$r := .Row}}
-<div class="mt-3 flex flex-wrap items-center gap-1.5 lg:mt-0 lg:justify-end">
+<div class="mt-3 flex flex-wrap items-center gap-1.5 lg:mt-0 lg:flex-nowrap lg:justify-end">
   {{if and $r.Mine (eq $r.Status "confirmed")}}
-  <form hx-post="/bookings/{{$r.ID}}/action" hx-target="#booking-list" hx-swap="innerHTML" class="flex flex-wrap gap-1.5">
+  <form hx-post="/bookings/{{$r.ID}}/action" hx-target="#booking-list" hx-swap="innerHTML" class="flex flex-wrap gap-1.5 lg:flex-nowrap">
     <button class="btn btn-quiet" name="intent" value="complete">Done</button>
     <button class="btn btn-quiet" name="intent" value="no_show"
             hx-confirm="Mark {{$r.ClientName}} as a no-show? A fee may apply.">No-show</button>
@@ -119,15 +131,37 @@
   </form>
   {{end}}
 
+  {{/* The amount and the button are one control, not two things that
+       happen to be next to each other: a bare box with "70.00" in it,
+       floating beside a red button, reads as a stray field. */}}
   {{if and .Staff.IsOwner (gt $r.Refundable 0.0)}}
-  <form method="post" action="/bookings/{{$r.ID}}/refund" class="flex gap-1.5">
-    <input class="time-input w-[7ch]" name="amount" inputmode="decimal"
+  <form method="post" action="/bookings/{{$r.ID}}/refund" class="refund-group">
+    <span class="refund-sign" aria-hidden="true">$</span>
+    <input class="refund-amount" name="amount" inputmode="decimal"
            placeholder="{{printf "%.2f" $r.Refundable}}" aria-label="Refund amount">
-    <button class="btn btn-danger" type="submit"
+    <button class="refund-go" type="submit"
             hx-confirm="Refund {{$r.ClientName}} to their card? This cannot be undone from here.">Refund</button>
   </form>
   {{end}}
 </div>
+{{end}}
+
+{{/*
+  A status, spelled and coloured in one place.
+
+  It read "no_show" — the column value, underscore and all, next to
+  properly written English. And "confirmed" was the only green one, so a
+  lesson that had actually been taught looked less settled than one that
+  merely might be. Cancelled stays neutral: a cancellation is ordinary
+  business, and colouring it the same red as a no-show says somebody is
+  at fault when nobody is.
+*/}}
+{{define "status-pill"}}
+<span class="pill
+  {{- if eq . "completed"}} pill-good
+  {{- else if eq . "confirmed"}} pill-accent
+  {{- else if eq . "no_show"}} pill-bad
+  {{- end}}">{{status .}}</span>
 {{end}}
 
 {{define "staff-nav"}}
