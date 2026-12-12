@@ -220,6 +220,10 @@ p { text-wrap: pretty; }
   .field {
     @apply grid gap-1.5;
   }
+  /* .label has its own margin for the places it is used outside a .field.
+     Inside one, .field's gap already does the job and the two together
+     left a 12px gutter that read as a missing field. */
+  .field > .label { @apply mb-0; }
   /* The small print under an input — what the password rule is, what a
      name is used for. Both of these were already in the markup and
      neither had ever been defined, so the explanatory text rendered at
@@ -911,12 +915,15 @@ p { text-wrap: pretty; }
      box that could be anything. */
   .money-field {
     @apply inline-flex items-stretch overflow-hidden rounded-[10px] border border-line bg-surface shadow-xs;
+    /* The same floor .input has. Without it a money field beside a text
+       field is 4px shorter and the row looks mis-set. */
+    min-height: 42px;
   }
   .money-sign {
     @apply flex items-center border-r border-line bg-surface-2 px-2 text-[12px] font-semibold text-ink-3;
   }
   .money-amount {
-    @apply w-[7ch] border-0 bg-transparent px-2 py-2 text-[13px] text-ink outline-none placeholder:text-ink-3;
+    @apply w-[7ch] border-0 bg-transparent px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-3 sm:text-sm;
   }
   .money-field:focus-within {
     @apply border-accent;
@@ -947,6 +954,20 @@ p { text-wrap: pretty; }
      than as fields floating on a tint. */
   .shop-form-title::after { @apply h-px grow bg-line; content: ""; }
   .shop-form .field { @apply gap-1.5; }
+  /* Name, length and price on one line, each column wide enough for what
+     goes in it: a lesson name is a few words, not a paragraph, and the
+     price column has to hold its own explanation without the words
+     breaking one per line. */
+  .shop-grid {
+    @apply grid items-start gap-x-5 gap-y-4;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @container (min-width: 620px) {
+    .shop-grid { grid-template-columns: minmax(0, 1fr) 7.5rem 13rem; }
+    .shop-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .shop-grid .money-field { @apply w-full; }
+  .shop-grid .money-amount { @apply w-full; }
   .shop-form .hint { @apply leading-snug; }
   /* The buttons get a rule above them and a little air, so Save is not
      pressed against the last field it would submit. */

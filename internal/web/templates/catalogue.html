@@ -1,5 +1,5 @@
 {{define "catalogue"}}
-<section class="form-measure grid gap-5">
+<section class="form-measure deals grid gap-5">
   <header class="grid gap-1">
     <h1 class="page-title">Lessons and packages</h1>
     <p class="max-w-[70ch] text-[13.5px] text-ink-2">
@@ -173,7 +173,7 @@
     <span>{{if .Service}}Edit lesson length{{else}}New lesson length{{end}}</span>
   </p>
 
-  <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_120px_140px]">
+  <div class="shop-grid">
     <div class="field">
       <label class="label">Name</label>
       <input class="input" name="name" required autofocus
@@ -192,7 +192,7 @@
                placeholder="0.00"
                value="{{with .Service}}{{if gt .Price 0.0}}{{printf "%.2f" .Price}}{{end}}{{end}}">
       </span>
-      <span class="hint">Blank uses each instructor's hourly rate.</span>
+      <span class="hint">Leave blank to charge each instructor's own hourly rate.</span>
     </div>
   </div>
 
@@ -218,7 +218,7 @@
     <span>{{if .Package}}Edit package{{else}}New package{{end}}</span>
   </p>
 
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="shop-grid shop-grid-2">
     <div class="field">
       <label class="label">Name</label>
       <input class="input" name="name" required autofocus
@@ -232,7 +232,7 @@
     </div>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="shop-grid shop-grid-2">
     <div class="field">
       <label class="label">They pay</label>
       <span class="money-field w-full">
