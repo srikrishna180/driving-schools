@@ -57,14 +57,17 @@ must match what is registered in the Google console **character for
 character**, scheme and port included. The registered URIs are:
 
 ```
-https://app.driveacademy.au/api/auth/callback/google
+https://www.driveacademy.au/api/auth/callback/google
 http://localhost:5173/api/auth/callback/google
 ```
 
-Both are already registered, and both already match the path this app
-serves — `GET /api/auth/callback/google` in `Routes`. Nothing new needs
-adding to the console; what has to match is `APP_URL`, which is where the
-first half of that string comes from.
+The host is **www**, because `APP_URL` is `https://www.driveacademy.au`
+(see `deploy/example.env`) and the redirect is built from it. The console
+also carried `app.driveacademy.au` for a while; that host is served — the
+Caddyfile passes it through and the canonical-host redirect exempts
+`/api/` — but nothing ever asks Google to use it, so registering it does
+nothing. If `APP_URL` changes, this has to change with it or the callback
+comes back as `redirect_uri_mismatch`.
 
 So locally the server has to answer on 5173, not its usual port:
 
