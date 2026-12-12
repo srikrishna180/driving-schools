@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/srikrishna180/driving-schools/internal/domain"
@@ -114,6 +115,13 @@ var funcs = template.FuncMap{
 		return fmt.Sprintf("%g hours", h)
 	},
 	"feeAmount": domain.FormatFee,
+
+	// The same numbers as "hours" and "feeAmount", but bare, for the
+	// value of an input. "12 hours" and "100%" are sentences; typing
+	// into one and saving it would send the unit back as part of the
+	// figure.
+	"hoursValue": func(h float64) string { return trimZeros(h) },
+	"feeValue":   func(v float64) string { return trimZeros(v) },
 	"initial": func(name string) string {
 		for _, r := range name {
 			return string(r)
@@ -279,4 +287,11 @@ func renderPublicIndexed(w http.ResponseWriter, r *http.Request, name string, da
 func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 	slog.Warn("request refused", "status", status, "path", r.URL.Path, "message", message)
 	renderNamed(w, r, "error-note", message, status)
+}
+
+// trimZeros prints a number the way somebody would type it: 12, not
+// 12.00, and 2.5 kept as 2.5.
+func trimZeros(v float64) string {
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	return s
 }

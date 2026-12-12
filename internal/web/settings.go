@@ -3,6 +3,7 @@ package web
 import (
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -59,7 +60,7 @@ type settingsView struct {
 	Team     []staffSetting
 
 	// The published scale, for display.
-	Cancellation []domain.FeeTier
+	Cancellation []booking.Tier
 	NoticeWindow float64
 
 	Message string
@@ -103,7 +104,13 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		Error:      errMsg,
 	}
 
-	tiers := append([]domain.FeeTier(nil), s.school().CancellationTiers...)
+	// Read with their ids, so each row can be edited in place. Widest
+	// window first: that is how the terms are written and read, even
+	// though the fee maths wants them the other way round.
+	tiers, err := booking.Tiers(s.db, st.TenantID)
+	if err != nil {
+		slog.Error("settings: could not read the cancellation scale", "err", err)
+	}
 	for i := 0; i < len(tiers); i++ {
 		for j := i + 1; j < len(tiers); j++ {
 			if tiers[j].WithinHours > tiers[i].WithinHours {
@@ -180,6 +187,56 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
 			"settings.school", "School details changed", "tenant", st.TenantID, s.now())
 		redraw("Saved.", "", http.StatusOK)
+
+	case "tier":
+		// Add or edit one step of the cancellation scale.
+		hours, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("hours")), 64)
+		if err != nil {
+			redraw("", "Enter the notice window in hours.", http.StatusBadRequest)
+			return
+		}
+		fee, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("fee")), 64)
+		if err != nil {
+			redraw("", "Enter the fee.", http.StatusBadRequest)
+			return
+		}
+		feeType := domain.FeePercent
+		if r.FormValue("feeType") == string(domain.FeeFlat) {
+			feeType = domain.FeeFlat
+		}
+
+		err = booking.SaveTier(s.db, st.TenantID, r.FormValue("tier"), domain.FeeTier{
+			WithinHours: hours, FeeType: feeType, FeeValue: fee,
+		})
+		if errors.Is(err, booking.ErrNoTier) {
+			redraw("", "That rule isn't there any more.", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			// Validation messages describe the input, so they travel with
+			// the rule that rejected them rather than being reworded here.
+			redraw("", upperFirst(err.Error())+".", http.StatusBadRequest)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.cancellation", "Cancellation terms changed", "tenant", st.TenantID, s.now())
+		redraw("Saved. The terms page says the same thing.", "", http.StatusOK)
+
+	case "remove_tier":
+		err := booking.DeleteTier(s.db, st.TenantID, r.FormValue("tier"))
+		if errors.Is(err, booking.ErrNoTier) {
+			redraw("", "That rule isn't there any more.", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			redraw("", "Couldn't remove that rule.", http.StatusInternalServerError)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.cancellation", "Cancellation terms changed", "tenant", st.TenantID, s.now())
+		redraw("Removed. The terms page says the same thing.", "", http.StatusOK)
 
 	case "transmissions":
 		// Which gearboxes this instructor can teach in. Owner-only, like
@@ -460,4 +517,16 @@ func nullIfBlank(v string) any {
 		return nil
 	}
 	return v
+}
+
+// upperFirst starts a validation message with a capital.
+//
+// The messages are written lower-case where they are raised, because they
+// describe the input and travel with the rule that rejected it. On screen
+// they are sentences.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

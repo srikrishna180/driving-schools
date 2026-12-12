@@ -1158,3 +1158,28 @@ p { text-wrap: pretty; }
     content: "That new order didn't save. Reload the page and try again.";
   }
 }
+
+/* The cancellation scale, edited in place.
+   Inputs sized to their content: a notice window is one or two digits and
+   a fee three, and full-width fields would make three-character answers
+   look like an essay. */
+@layer components {
+  .tier-hours,
+  .tier-value {
+    @apply min-h-[34px] w-[4.5ch] rounded-lg border border-line bg-surface px-2 py-1
+           text-center text-[13px] text-ink
+           focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft;
+  }
+  .tier-value { @apply w-[5.5ch] text-right; }
+  .tier-fee { @apply inline-flex items-center gap-1.5; }
+  .tier-type {
+    @apply min-h-[34px] rounded-lg border border-line bg-surface px-1.5 py-1 text-[13px] text-ink-2
+           focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft;
+  }
+  .tier-add > summary {
+    @apply inline-flex cursor-pointer list-none items-center gap-1.5 text-[13px]
+           font-medium text-accent hover:text-accent-ink;
+  }
+  .tier-add > summary::-webkit-details-marker { display: none; }
+  .tier-add > summary::before { content: "+"; @apply text-base leading-none; }
+}

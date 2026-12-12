@@ -29,3 +29,12 @@ CREATE TABLE cancellation_tiers (
 -- customer gets charged a different amount than the page quoted.
 CREATE UNIQUE INDEX cancellation_tiers_tenant_hours_unique
     ON cancellation_tiers (tenant_id, within_hours);
+
+-- Whether this school's scale has been seeded from the configured one.
+--
+-- Emptiness cannot answer that question. An owner who deletes every rule
+-- is stating a policy — we charge nothing for a late cancellation — and
+-- inferring "not seeded yet" from an empty table put the factory scale
+-- straight back on the next page load, quietly re-imposing fees they had
+-- just removed.
+ALTER TABLE tenants ADD COLUMN cancellation_tiers_seeded INTEGER NOT NULL DEFAULT 0;

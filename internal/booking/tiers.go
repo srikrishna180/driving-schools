@@ -26,15 +26,32 @@ var ErrNoTier = errors.New("booking: no such cancellation tier")
 // deployment that upgrades without anybody opening the settings page: the
 // first cancellation after the upgrade is charged the same as the last one
 // before it.
+//
+// Whether it has happened is recorded on the tenant, not inferred from an
+// empty table. An owner who deletes every rule is stating a policy, and
+// reading emptiness as "not seeded yet" put the factory scale back on the
+// next page load.
 func LoadTiers(db *store.DB, tenantID string, seed []domain.FeeTier) ([]Tier, error) {
-	tiers, err := Tiers(db, tenantID)
-	if err != nil {
+	var seeded int
+	if err := db.QueryRow(
+		`SELECT cancellation_tiers_seeded FROM tenants WHERE id = ?`, tenantID,
+	).Scan(&seeded); err != nil {
 		return nil, err
 	}
-	if len(tiers) > 0 || len(seed) == 0 {
-		return tiers, nil
+	if seeded == 1 {
+		// Already done once. Whatever is there now is the school's own
+		// scale, including none at all.
+		return Tiers(db, tenantID)
 	}
-	if err := SeedTiers(db, tenantID, seed); err != nil {
+
+	if len(seed) > 0 {
+		if err := SeedTiers(db, tenantID, seed); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := db.Exec(
+		`UPDATE tenants SET cancellation_tiers_seeded = 1 WHERE id = ?`, tenantID,
+	); err != nil {
 		return nil, err
 	}
 	return Tiers(db, tenantID)

@@ -144,22 +144,64 @@
     <div class="card-head"><span class="card-title">Cancellation terms</span></div>
     <div class="card-body stack-sm">
       {{/*
-        Shown, not editable. This is the same schedule the terms of service
-        publish and the same one that charges the fee — one value, read in
-        both places. Changing it is a deploy and a notice to customers, not
-        a setting somebody clicks between lessons.
+        Editable, and the same schedule the terms page publishes and the
+        fee maths charges — one value, read in three places, so what is
+        promised and what is taken cannot drift apart.
       */}}
-      <p class="muted">More than {{hours .NoticeWindow}} notice: no fee, credited in full.</p>
+      <p class="muted">More than {{hours .NoticeWindow}} notice: no fee, credited in full.
+        That line follows the widest rule below.</p>
+
       <div class="rows">
         {{range .Cancellation}}
-        <div class="row">
-          <span class="grow">Under {{hours .WithinHours}} notice</span>
-          <strong class="tabular">{{feeAmount .FeeType .FeeValue}}</strong>
-        </div>
+        <form class="row" method="post" action="/settings"
+              hx-post="/settings" hx-target="#main">
+          {{/* The intent rides on the buttons, not a hidden field. With
+               both, the form sent intent twice and the first one won, so
+               Remove quietly saved the row instead of deleting it. */}}
+          <input type="hidden" name="tier" value="{{.ID}}">
+          <span class="grow">Under
+            <input class="tier-hours" name="hours" inputmode="decimal"
+                   value="{{hoursValue .WithinHours}}" aria-label="Notice window in hours">
+            hours notice</span>
+          <span class="tier-fee">
+            <select class="tier-type" name="feeType" aria-label="Fee type">
+              <option value="percent" {{if eq (printf "%s" .FeeType) "percent"}}selected{{end}}>%</option>
+              <option value="flat" {{if eq (printf "%s" .FeeType) "flat"}}selected{{end}}>$</option>
+            </select>
+            <input class="tier-value tabular" name="fee" inputmode="decimal"
+                   value="{{feeValue .FeeValue}}" aria-label="Fee">
+          </span>
+          <button class="btn btn-quiet" type="submit" name="intent" value="tier">Save</button>
+          <button class="btn btn-danger" type="submit" name="intent" value="remove_tier"
+                  hx-confirm="Remove the rule for under {{hours .WithinHours}} notice?">Remove</button>
+        </form>
         {{end}}
       </div>
-      <p class="muted">These are published on the <a href="/terms">terms page</a> from this
-        same schedule, so the two cannot disagree. Changing them is a code change.</p>
+
+      <details class="tier-add">
+        <summary>Add a rule</summary>
+        <form class="row mt-3" method="post" action="/settings"
+              hx-post="/settings" hx-target="#main">
+          <input type="hidden" name="intent" value="tier">
+          <span class="grow">Under
+            <input class="tier-hours" name="hours" inputmode="decimal"
+                   placeholder="6" aria-label="Notice window in hours" required>
+            hours notice</span>
+          <span class="tier-fee">
+            <select class="tier-type" name="feeType" aria-label="Fee type">
+              <option value="percent">%</option>
+              <option value="flat">$</option>
+            </select>
+            <input class="tier-value tabular" name="fee" inputmode="decimal"
+                   placeholder="100" aria-label="Fee" required>
+          </span>
+          <button class="btn" type="submit">Add</button>
+        </form>
+      </details>
+
+      <p class="muted">These are published on the <a href="/terms">terms page</a> and charged
+        on every cancellation, from this same schedule. A change applies to cancellations
+        from now on — what somebody was already charged stays as it was.</p>
     </div>
   </div>
 </section>
