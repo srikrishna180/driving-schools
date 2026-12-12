@@ -49,10 +49,10 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        # The server this build talks to by default. Overridable on the
-        # Settings screen, because the one thing every developer does on
-        # day one is point it at their own machine.
-        APIBaseURL: http://localhost:5173
+        # Production, so a build installed on a phone works away from the
+        # office Wi-Fi. Overridable on the Settings screen, which is where
+        # a laptop address goes while something is being worked on.
+        APIBaseURL: https://driveacademy.au
         # Development only, and the narrow key rather than
         # NSAllowsArbitraryLoads: a Go server on a laptop speaks plain
         # http, and this permits exactly that and nothing else.
