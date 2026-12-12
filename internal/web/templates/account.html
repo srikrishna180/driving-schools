@@ -103,7 +103,7 @@
     <div class="row">
       <span class="grow muted">{{formatDateTime .StartTime}}</span>
       <span class="muted tabular">{{money .Price}}</span>
-      <span class="pill{{if eq .Status "cancelled"}} pill-bad{{end}}">{{.Status}}</span>
+      {{template "status-pill" .Status}}
       <a class="btn btn-quiet" href="/my-bookings/{{.ID}}/receipt">Receipt</a>
     </div>
     {{end}}
@@ -113,12 +113,27 @@
 {{end}}
 
 {{define "my-account"}}
-<section class="narrow stack">
-  <h1 class="page-title">Your details</h1>
+<section class="mx-auto grid w-full max-w-[640px] gap-5">
+  <header class="grid gap-1">
+    <h1 class="page-title">Your details</h1>
+    <p class="text-[13.5px] text-ink-2">
+      What we have on file for you, and what we fill in at checkout so you
+      don’t retype it every time.
+    </p>
+  </header>
 
-  <div class="card stack-sm">
-    <div class="row"><span class="grow">Name</span><span>{{.Customer.Name}}</span></div>
-    <div class="row"><span class="grow">Email</span><span>{{.Customer.Email}}</span></div>
+  <div class="card">
+    <div class="card-head"><span class="card-title">Account</span></div>
+    <div class="rows">
+      <div class="row">
+        <span class="grow text-[13px] text-ink-2">Name</span>
+        <span class="text-[13.5px] font-medium">{{.Customer.Name}}</span>
+      </div>
+      <div class="row">
+        <span class="grow text-[13px] text-ink-2">Email</span>
+        <span class="text-[13.5px] font-medium">{{.Customer.Email}}</span>
+      </div>
+    </div>
   </div>
 
   <div id="details">{{template "details-form" .}}</div>
@@ -128,27 +143,48 @@
 {{/*
   Saved once and reused at checkout. Somebody who moves house shouldn't have
   to start a booking to change their address.
+
+  .card is a border and a background and nothing else — the padding lives
+  in .card-body. This form was ".card stack", so every field sat flush
+  against the card's edge and the Save button hung out of the bottom
+  corner.
 */}}
 {{define "details-form"}}
-<form class="card stack" method="post" action="/my-account"
+<form class="card" method="post" action="/my-account"
       hx-post="/my-account" hx-target="#details" hx-swap="innerHTML">
-  {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
-  {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
-  {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
+  <div class="card-head">
+    <span class="card-title">Contact details</span>
+  </div>
 
-  <p class="muted">Add these once and we'll fill them in for you at checkout.</p>
+  <div class="card-body grid gap-4">
+    {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
+    {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
+    {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
-  <label class="stack-sm"><span class="label">Mobile</span>
-    <input class="input" type="tel" name="phone" value="{{.Customer.Phone}}"
-           autocomplete="tel" placeholder="0400 000 000"></label>
+    <p class="text-[13px] leading-snug text-ink-2">
+      Add these once and we’ll fill them in for you at checkout.
+    </p>
 
-  {{if .NeedsAddress}}
-  <label class="stack-sm"><span class="label">Address</span>
-    <textarea class="input" name="address" rows="3" autocomplete="street-address"
-      placeholder="Street address, and anything we need to find it">{{.Customer.Address}}</textarea></label>
-  {{end}}
+    <div class="field">
+      <label class="label" for="phone">Mobile</label>
+      <input class="input" id="phone" type="tel" name="phone" value="{{.Customer.Phone}}"
+             autocomplete="tel" placeholder="0400 000 000">
+      <span class="hint">So your instructor can reach you on the day.</span>
+    </div>
 
-  <button class="btn" type="submit">Save details</button>
+    {{if .NeedsAddress}}
+    <div class="field">
+      <label class="label" for="address">Pickup address</label>
+      <textarea class="input" id="address" name="address" rows="3" autocomplete="street-address"
+        placeholder="Street address, and anything we need to find it">{{.Customer.Address}}</textarea>
+      <span class="hint">Where lessons start, unless you say otherwise when you book.</span>
+    </div>
+    {{end}}
+  </div>
+
+  <div class="card-foot justify-end">
+    <button class="btn" type="submit">Save details</button>
+  </div>
 </form>
 {{end}}
 

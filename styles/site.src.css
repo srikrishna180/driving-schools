@@ -162,6 +162,16 @@ p { text-wrap: pretty; }
   .card-body {
     @apply p-[18px];
   }
+  /* .card is a border and a background and nothing else; the padding
+     lives in .card-body. Several screens were written as
+     <div class="card stack">, which put every child flush against the
+     card's edge and hung the last button out of the bottom corner. A
+     card that is itself the stack gets the body's padding. .card.rows is
+     deliberately excluded — a .row brings its own. */
+  .card.stack,
+  .card.stack-sm {
+    @apply p-[18px];
+  }
 
   .rows {
     @apply divide-y divide-line;
