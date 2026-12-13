@@ -54,6 +54,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Inner.Data.Title}}</title>
   <meta name="robots" content="noindex">
+  {{template "tracking-tags" .}}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -98,6 +99,7 @@
 </head>
 <body>
   {{template "app-chrome" .}}
+{{template "consent-banner" .}}
 </body>
 </html>{{end}}
 
@@ -111,6 +113,9 @@
        shell also hid /packages, which is the page ads point at. */}}
   {{if .NoIndex}}<meta name="robots" content="noindex">
   {{else}}<link rel="canonical" href="{{.Site.AppURL}}{{.Site.Path}}">{{end}}
+  {{/* The booking flow runs in this shell, so without these the
+       conversions on it had no posthog to call and did nothing. */}}
+  {{template "tracking-tags" .Site}}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
@@ -132,6 +137,7 @@
     </div>
   </div>
   {{template "site-foot" .Site}}
+{{template "consent-banner" .Site}}
 </body>
 </html>{{end}}
 

@@ -26,6 +26,17 @@ type chromeData struct {
 	Primary  []navItem
 	Overflow []navItem
 	Inner    pageData
+
+	// Analytics, on the customer's side of the product only.
+	//
+	// Staff pages are an internal tool: measuring how an instructor
+	// moves around their own schedule answers nothing about the
+	// business and means tracking employees all day. Empty for staff,
+	// so the tags are never written into their pages.
+	Tracking        Tracking
+	Consented       bool
+	ConsentAnswered bool
+	Path            string
 }
 
 // tabBarMax is how many destinations go in the phone tab bar.
@@ -152,6 +163,10 @@ func (s *Server) chromeFor(r *http.Request, fragment string, data any, nav strin
 		c.NavItems = customerNav(nav)
 		c.WhoAmI = cust.Name
 		c.Primary, c.Overflow = splitForTabBar(c.NavItems)
+		c.Tracking = s.tracking
+		c.Consented = consentGiven(r)
+		c.ConsentAnswered = consentAnswered(r)
+		c.Path = r.URL.Path
 		return c, true
 	}
 	return c, false
