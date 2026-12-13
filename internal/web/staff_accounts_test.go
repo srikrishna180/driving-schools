@@ -268,3 +268,33 @@ func TestResettingAnUnknownInstructorSaysNotFound(t *testing.T) {
 		t.Error("the refusal names something other than not-found")
 	}
 }
+
+// A page nothing links to is a page that does not exist. Changing your
+// own password cannot be the one thing a person has to be told a URL
+// for, so Settings is in an instructor's navigation too.
+func TestAnInstructorCanReachSettingsFromTheNavigation(t *testing.T) {
+	s, h := testServer(t)
+	var email string
+	if err := s.db.QueryRow(`SELECT u.email FROM user u JOIN instructors i ON i.user_id = u.id
+	                         WHERE i.role != 'owner' AND i.deactivated_at IS NULL
+	                         LIMIT 1`).Scan(&email); err != nil {
+		t.Skip("no non-owner instructor")
+	}
+
+	r := httptest.NewRequest("GET", "/dashboard", nil)
+	r.AddCookie(signIn(t, s, email))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("dashboard: %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `href="/settings"`) {
+		t.Error("an instructor has no link to the page holding their password")
+	}
+	// And the owner-only sections stay off their navigation.
+	for _, gone := range []string{`href="/clients"`, `href="/activity"`, `href="/catalogue"`} {
+		if strings.Contains(w.Body.String(), gone) {
+			t.Errorf("%s reached an instructor's navigation", gone)
+		}
+	}
+}

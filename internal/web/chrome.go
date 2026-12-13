@@ -62,10 +62,15 @@ func splitForTabBar(items []navItem) (primary, overflow []navItem) {
 
 // staffNav is what instructors and owners see.
 //
-// Instructors get four entries; the owner's three extra ones — learners,
-// activity, team, settings — name customers and colleagues across the whole
-// school, which is not an instructor's business. The routes enforce the same
-// rule, so this is presentation rather than the guard.
+// The owner's extra entries — learners, activity, shop — name customers
+// and colleagues across the whole school, which is not an instructor's
+// business. The routes enforce the same rule, so this is presentation
+// rather than the guard.
+//
+// Settings is on both. An instructor's copy holds only their own
+// password, which is the whole reason they need to get there: a page
+// nothing links to is a page that does not exist, and changing your own
+// password cannot be the one thing you have to be told a URL for.
 func staffNav(st Staff, current string) []navItem {
 	items := []navItem{
 		{Label: "Today", Href: "/dashboard", Icon: "today"},
@@ -77,10 +82,10 @@ func staffNav(st Staff, current string) []navItem {
 			navItem{Label: "Learners", Href: "/clients", Icon: "people"},
 			navItem{Label: "Activity", Href: "/activity", Icon: "activity"},
 			navItem{Label: "Shop", Href: "/catalogue", Icon: "tag"},
-			navItem{Label: "Settings", Href: "/settings", Icon: "cog"},
 		)
 	}
-	return mark(items, current)
+	return mark(append(items,
+		navItem{Label: "Settings", Href: "/settings", Icon: "cog"}), current)
 }
 
 // customerNav is what a learner sees.
