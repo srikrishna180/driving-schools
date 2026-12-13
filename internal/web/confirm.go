@@ -294,6 +294,17 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 			renderNamed(w, r, "confirm-form", view, http.StatusConflict)
 			return
 		}
+		if errors.Is(err, booking.ErrCreditSpent) {
+			// Two tabs, or a double-click: the balance this page was
+			// built from has gone on another booking since. Nothing is
+			// wrong with the lesson, so say what happened rather than
+			// "couldn't complete", which reads as a fault and loses the
+			// sale.
+			view.Error = "Your account credit has already been used on " +
+				"another booking. Reload this page to see what's left."
+			renderNamed(w, r, "confirm-form", view, http.StatusConflict)
+			return
+		}
 		slog.Error("credit booking failed", "err", err)
 		view.Error = "Couldn't complete your booking just now."
 		renderNamed(w, r, "confirm-form", view, http.StatusInternalServerError)

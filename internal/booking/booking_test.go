@@ -238,6 +238,16 @@ func TestAFailedBookingSpendsNoCredit(t *testing.T) {
 	db, tenant, instructor, client := testDB(t)
 	cleanup(t, db, "2099-01-06")
 
+	// Credit to spend. This used to be left out, and the booking went
+	// through anyway: nothing checked that the balance covered what was
+	// being applied, so the test passed by exercising the bug.
+	if _, err := db.Exec(`
+		INSERT INTO account_credits (id, tenant_id, client_id, amount, type, note)
+		VALUES (?, ?, ?, 15, 'credit', 'test float')`,
+		domain.NewID(), tenant, client); err != nil {
+		t.Fatalf("seeding credit: %v", err)
+	}
+
 	params := CreateParams{
 		TenantID: tenant, InstructorID: instructor, ClientID: client,
 		StartTime: "2099-01-06T09:00", EndTime: "2099-01-06T10:00",
