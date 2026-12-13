@@ -73,10 +73,20 @@ type Server struct {
 	// catalogue caches what the school sells, which moved out of cfg and
 	// into the database so the owner can change it.
 	catalogue catalogueCache
+	// tracking holds whatever analytics and advertising keys this
+	// deployment was given. Empty is the normal state for a fresh
+	// clone, and every tag is written to do nothing when it is.
+	tracking Tracking
+
 	// Now is injectable: half the behaviour here depends on the time, and a
 	// test that uses the real clock is a test that fails one day a year.
 	Now func() time.Time
 }
+
+// secureCookies mirrors the session manager: cookies are Secure wherever
+// sessions are, so a deployment does not end up with one of the two
+// marked and the other not.
+func (s *Server) secureCookies() bool { return s.sessions.Secure }
 
 func New(db *store.DB, cfg config.School, sessions *auth.Manager, google *auth.Google, secret, appURL string,
 	stripeClient *payment.Client, stripeKey string, mail email.Sender) *Server {
@@ -88,6 +98,7 @@ func New(db *store.DB, cfg config.School, sessions *auth.Manager, google *auth.G
 		google:    google,
 		secret:    secret,
 		appURL:    strings.TrimSuffix(appURL, "/"),
+		tracking:  LoadTracking(),
 		stripe:    stripeClient,
 		stripeKey: stripeKey,
 		mail:      mail,
@@ -141,6 +152,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 
 	// Generated from the routes and the package list, so neither can
 	// drift from what is actually served.
+	// A plain form post, so the choice can be made before any of the
+	// JavaScript it governs has loaded.
+	mux.HandleFunc("POST /consent", s.handleConsent)
 	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
 

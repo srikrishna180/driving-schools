@@ -20,6 +20,8 @@
 
   <meta name="htmx-config" content='{"extensions": ""}'>
 
+  {{template "tracking-tags" .}}
+
   {{/*
     Speculation rules: the browser fetches, parses and renders a page while
     the pointer is still moving toward the link, so the click lands on
@@ -67,6 +69,7 @@
   {{template "site-head" .}}
   <main>{{template "site-body" .}}</main>
   {{template "site-foot" .}}
+{{template "consent-banner" .}}
 </body>
 </html>{{end}}
 

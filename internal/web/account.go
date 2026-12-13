@@ -138,6 +138,10 @@ type accountView struct {
 
 	// Where this learner stands against the logbook concession. Zero
 	// Multiplier on the rule means the panel never renders.
+	// Conversion is set only on the hop straight after a booking was
+	// made with credit; empty on every other visit to this page.
+	Conversion conversionView
+
 	// LogbookOffered is whether this deployment has a concession at
 	// all; LogbookOn is whether this learner wants to see it.
 	LogbookOffered bool
@@ -154,6 +158,14 @@ func (s *Server) handleMyBookings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Moved = r.URL.Query().Get("moved") == "1"
+
+	// Set only by the redirect that follows a booking paid with
+	// credit, so it fires once and cannot be reached by reloading the
+	// list.
+	if id := r.URL.Query().Get("booked"); id != "" {
+		view.Conversion = s.conversion(r, "booking_made",
+			s.tracking.AdsBookingLabel, id, 0)
+	}
 	s.renderApp(w, r, "my-bookings", view, "bookings")
 }
 

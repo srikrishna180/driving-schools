@@ -34,7 +34,12 @@ type confirmView struct {
 	TransmissionLabel string
 
 	// Set once a payment has been opened.
-	ClientSecret   string
+	ClientSecret string
+	// Reaching the card form, which is the top of the paying funnel.
+	// Useful in PostHog as the step before booking_paid; as an Ads
+	// conversion it is mostly noise, so it only reaches Google if the
+	// deployment sets a label for it.
+	Conversion     conversionView
 	PublishableKey string
 
 	Name, Email, Phone, Address string
@@ -234,6 +239,8 @@ func (s *Server) handlePay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view.ClientSecret = intent.ClientSecret
+	view.Conversion = s.conversion(r, "booking_started",
+		s.tracking.AdsStartedLabel, intent.ID, view.Price)
 	renderNamed(w, r, "confirm-pay", view, http.StatusOK)
 }
 
@@ -303,8 +310,11 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 		Transmission: view.TransmissionLabel,
 	}, "lesson"))
 
-	hx.SeeOther(w, r, "/my-bookings")
-	_ = made
+	// Carries the booking so the page it lands on can report the
+	// conversion once, against an id Google can de-duplicate on. A
+	// booking paid with credit took no new money, so it is reported as
+	// a booking made and not as a sale.
+	hx.SeeOther(w, r, "/my-bookings?booked="+made.BookingID)
 }
 
 // bookWithCreditJSON is the same booking as bookWithCredit, for the API.

@@ -1243,3 +1243,16 @@ p { text-wrap: pretty; }
     cursor: text;
   }
 }
+
+@layer components {
+  /* The consent banner. Anchored to the bottom rather than covering the
+     page: it is a question, not a toll gate, and a modal over a price
+     list is how people learn to click Allow without reading. */
+  .consent {
+    @apply fixed inset-x-0 bottom-0 z-50 flex flex-col gap-3 border-t border-line
+           bg-surface p-4 shadow-lg sm:flex-row sm:items-center sm:gap-4 sm:px-6;
+  }
+  .consent-text { @apply grow text-[13px] leading-relaxed text-ink-2; }
+  .consent-link { @apply font-medium text-accent hover:text-accent-ink; }
+  .consent-actions { @apply flex shrink-0 items-center gap-2; }
+}

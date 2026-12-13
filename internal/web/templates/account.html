@@ -1,4 +1,5 @@
 {{define "my-bookings"}}
+{{template "conversion" .Conversion}}
 <section class="stack">
   {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}

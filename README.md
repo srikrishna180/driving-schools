@@ -278,3 +278,38 @@ fly machine run alpine:3 --app drive-academy-go --region syd \
 The running app keeps its own volume, so this is safe to do in production.
 Output goes to `fly logs`, not to your terminal. Destroy the extra volume
 afterwards.
+
+## Analytics, advertising and error reporting
+
+All four are off until their environment variables are set. A clone with
+none of them ships no third-party scripts and shows no consent banner —
+there is nothing to ask permission for.
+
+```
+SENTRY_DSN=https://…        # errors; no cookies, runs without consent
+POSTHOG_KEY=phc_…           # product analytics
+POSTHOG_HOST=https://eu.i.posthog.com   # or us.i.posthog.com
+GOOGLE_ADS_ID=AW-123456789
+GOOGLE_ADS_PAID_LABEL=…     # a booking that took money
+GOOGLE_ADS_BOOKING_LABEL=…  # any booking, including credit-paid
+GOOGLE_ADS_STARTED_LABEL=…  # reached the card form; leave unset to keep
+                            # this a PostHog-only funnel step
+```
+
+**Nothing loads before consent.** The decision is made on the server, so
+a refusal means the script tag was never written into the page rather
+than loaded and asked to behave. Many of the people booking here are
+sixteen and seventeen. Sentry is the exception and runs regardless: it
+sets no cookies, reports only errors, and its payloads are scrubbed of
+query strings, cookies, headers and user identity before they leave the
+box.
+
+Conversions fire on pages that only exist after the thing happened, so
+a refresh or a back button cannot re-fire one, and each carries the
+booking id as `transaction_id` for Google to de-duplicate on.
+
+Set the build version so a stack trace can be read against the code:
+
+```bash
+go build -ldflags "-X main.version=$(git rev-parse --short HEAD)" ./cmd/server
+```
