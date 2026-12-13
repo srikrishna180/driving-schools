@@ -90,6 +90,7 @@ func staffNav(st Staff, current string) []navItem {
 	}
 	if st.IsOwner() {
 		items = append(items,
+			navItem{Label: "How it's going", Href: "/insights", Icon: "activity"},
 			navItem{Label: "Learners", Href: "/clients", Icon: "people"},
 			navItem{Label: "Activity", Href: "/activity", Icon: "activity"},
 			navItem{Label: "Shop", Href: "/catalogue", Icon: "tag"},

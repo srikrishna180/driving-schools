@@ -1,0 +1,96 @@
+{{define "insights"}}
+<section class="stack">
+  <header class="stack-sm">
+    <h1 class="page-title">How it's going</h1>
+    <p class="muted">{{.MonthLabel}} so far, next to the same point in {{.PrevLabel}}.
+      Counted from your own bookings, so lessons taken over the phone are in here too.</p>
+  </header>
+
+  {{/* Four numbers, not forty. Each one is here because it changes a
+       decision; anything that only satisfies curiosity was left out,
+       which is the whole reason this page exists instead of a link to
+       the analytics tool. */}}
+  <div class="kpis">
+    {{template "kpi" dict
+      "Label" "Lessons taught"
+      "Value" (num .Taught.Now)
+      "C" .Taught
+      "Note" "Lessons that actually happened. Ones still to come aren't counted."}}
+
+    {{template "kpi" dict
+      "Label" "Charged for them"
+      "Value" (money .Money.Now)
+      "C" .Money
+      "Note" "What those lessons were priced at. A lesson paid with credit took no new money this month."}}
+
+    {{template "kpi" dict
+      "Label" "New learners"
+      "Value" (num .NewPeople.Now)
+      "C" .NewPeople
+      "Note" "First-time bookers. This is the one that says whether advertising is working."}}
+
+    {{template "kpi" dict
+      "Label" "Booked ahead"
+      "Value" (num .BookedAhead)
+      "Note" "Lessons in the diary from today on — the only figure here about what's coming."}}
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="card-title">Cancellations</span></div>
+    <div class="card-body stack-sm">
+      <p class="text-[15px]">
+        <strong>{{.Cancelled}}</strong> cancelled{{if gt .NoShows 0}} and
+        <strong>{{.NoShows}}</strong> didn't turn up{{end}} this month.
+        {{if gt .CancelRate 0.0}}That's {{pct1 .CancelRate}}% of everything booked.{{end}}
+      </p>
+      {{if gt .CreditedOut 0.0}}
+      <p class="muted">{{money .CreditedOut}} went back to learners as account credit.
+        They'll spend it on a future lesson, so it isn't lost — but it is money you
+        can't count twice.</p>
+      {{end}}
+      <p class="hint">A rate climbing past a fifth usually means the notice window is
+        too generous or reminders aren't landing. You set both on
+        <a class="link" href="/settings">Settings</a>.</p>
+    </div>
+  </div>
+
+  {{if .Instructors}}
+  <div class="card">
+    <div class="card-head"><span class="card-title">By instructor, {{.MonthLabel}}</span></div>
+    <div class="rows">
+      {{range .Instructors}}
+      <div class="row">
+        <span class="grow font-medium">{{.Name}}</span>
+        <span class="muted tabular">{{.Lessons}} {{plural .Lessons "lesson" "lessons"}}</span>
+        <span class="muted tabular">{{hours1 .Hours}} h</span>
+        <span class="tabular font-semibold">{{money .Money}}</span>
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+</section>
+{{end}}
+
+{{/*
+  One figure. The comparison is part of it, never optional: eighteen
+  lessons is good or bad only against what came before, and a bare
+  count sent the owner back to guessing.
+*/}}
+{{define "kpi"}}
+<div class="card kpi">
+  <span class="kpi-label">{{.Label}}</span>
+  <span class="kpi-value">{{.Value}}</span>
+  {{with .C}}
+    {{if .Comparable}}
+      <span class="kpi-change {{if .Up}}is-up{{else if .Down}}is-down{{end}}">
+        {{if .Up}}▲{{else if .Down}}▼{{else}}■{{end}}
+        {{pct1 (abs .Change)}}% on last month
+      </span>
+    {{else}}
+      <span class="kpi-change">Nothing to compare yet</span>
+    {{end}}
+  {{end}}
+  <span class="kpi-note">{{.Note}}</span>
+</div>
+{{end}}

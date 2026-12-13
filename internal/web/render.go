@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -46,6 +47,21 @@ var funcs = template.FuncMap{
 		return naive
 	},
 	"money": func(v float64) string { return fmt.Sprintf("$%.2f", v) },
+
+	// Whole numbers stay whole: "18 lessons", never "18.0".
+	"num": func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) },
+
+	// One decimal, and no trailing ".0" — a cancellation rate of 12%
+	// should not read as 12.0%.
+	// One decimal, then drop a trailing ".0": a rate of 12% should not
+	// read as 12.0%, and an hour computed from two julianday values is
+	// 0.9999999962747097 before it is rounded.
+	"pct1":   oneDecimal,
+	"hours1": oneDecimal,
+
+	// The arrow carries the direction, so the figure beside it does
+	// not need a minus sign as well.
+	"abs": math.Abs,
 
 	// A created_at as better-auth and the ledger write it:
 	// "2026-08-31 03:21:10", space-separated and with seconds, rather than
@@ -291,6 +307,14 @@ func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 
 // trimZeros prints a number the way somebody would type it: 12, not
 // 12.00, and 2.5 kept as 2.5.
+// oneDecimal rounds first and tidies second. Formatting a float at
+// full precision is how "1 hour" reached the page as
+// "0.9999999962747097 h".
+func oneDecimal(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 1, 64)
+	return strings.TrimSuffix(s, ".0")
+}
+
 func trimZeros(v float64) string {
 	s := strconv.FormatFloat(v, 'f', -1, 64)
 	return s

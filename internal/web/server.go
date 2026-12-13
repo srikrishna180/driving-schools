@@ -224,6 +224,7 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// an individual instructor never teaches.
 	mux.HandleFunc("GET /clients", s.requireOwner(s.handleClients))
 	// Also owner-only: it names customers and staff across the whole school.
+	mux.HandleFunc("GET /insights", s.requireOwner(s.handleInsights))
 	mux.HandleFunc("GET /activity", s.requireOwner(s.handleActivity))
 	// Owner-only: it shows colleagues' addresses and can grant owner powers.
 

@@ -1256,3 +1256,24 @@ p { text-wrap: pretty; }
   .consent-link { @apply font-medium text-accent hover:text-accent-ink; }
   .consent-actions { @apply flex shrink-0 items-center gap-2; }
 }
+
+@layer components {
+  /* The owner's figures. A container query, not a viewport one: the
+     sidebar takes 244px and these sit inside what is left. */
+  .kpis {
+    @apply grid gap-3 @container;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+  .kpi { @apply grid content-start gap-1 p-4; }
+  .kpi-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3;
+  }
+  .kpi-value { @apply font-head text-[28px] font-bold leading-none tracking-tight text-ink; }
+  .kpi-change { @apply text-[12.5px] font-medium text-ink-3; }
+  /* Not red and green alone: more cancellations is "up" and worse, so
+     colour here would say the wrong thing half the time. These mark
+     direction, and the note says whether it is good. */
+  .kpi-change.is-up { @apply text-good; }
+  .kpi-change.is-down { @apply text-crit; }
+  .kpi-note { @apply mt-1 text-[12.5px] leading-relaxed text-ink-2; }
+}
