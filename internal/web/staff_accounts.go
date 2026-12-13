@@ -91,3 +91,49 @@ func (s *Server) createStaffLogin(tenantID, name, email, password, role string,
 	}
 	return nil
 }
+
+// resetStaffPassword sets a new password for somebody on the team.
+//
+// The owner creates these logins, so the owner has to be able to rescue
+// one. Without it a forgotten instructor password has no answer inside
+// the app: the reset email goes to an address they may no longer reach,
+// and nobody else can let them back in.
+//
+// Every session of theirs ends. If the reason for resetting is that they
+// have lost the device, or somebody else has it, leaving those sessions
+// alive would make the reset pointless.
+//
+// It does not touch an owner other than themselves, and it cannot be
+// used to take an account: the person doing it is already the owner, who
+// can transfer ownership and read everything anyway.
+func (s *Server) resetStaffPassword(tenantID, instructorID, password string,
+	now time.Time) error {
+
+	if len(password) < minPasswordLength {
+		return errors.New("Please choose a password of at least 8 characters.")
+	}
+
+	var userID, role string
+	err := s.db.QueryRow(
+		`SELECT COALESCE(user_id, ''), role FROM instructors WHERE id = ? AND tenant_id = ?`,
+		instructorID, tenantID).Scan(&userID, &role)
+	if errors.Is(err, sql.ErrNoRows) {
+		// Somebody else's record answers "not found", never "forbidden",
+		// so the response cannot be used to probe which ids exist.
+		return errors.New("Not found.")
+	}
+	if err != nil {
+		return err
+	}
+	if userID == "" {
+		return errors.New("They have no sign-in to reset.")
+	}
+
+	if !s.sessions.HasPassword(userID) {
+		return errors.New("They sign in with Google, so there is no password to reset.")
+	}
+
+	// SetPassword ends every session of theirs as part of doing it,
+	// which is the point rather than a side effect.
+	return s.sessions.SetPassword(userID, password, now)
+}

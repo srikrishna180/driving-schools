@@ -189,3 +189,82 @@ func TestAnInstructorCreatedHereCannotArriveAsALearner(t *testing.T) {
 		t.Error("a brand new instructor is not recognised as staff, so Google would let them in")
 	}
 }
+
+// The owner creates these logins, so the owner can rescue one.
+func TestTheOwnerCanResetAnInstructorsPassword(t *testing.T) {
+	s, h := testServer(t)
+	owner := signIn(t, s, "owner@owner.com")
+
+	if w := postSettings(t, h, owner, url.Values{
+		"intent": {"add_staff"}, "name": {"Nadia Rahman"},
+		"email": {"nadia@example.com"}, "password": {"first-password"},
+	}); w.Code >= 400 {
+		t.Fatalf("creating the login failed: %d", w.Code)
+	}
+
+	// A session they hold before the reset.
+	before := signIn(t, s, "nadia@example.com")
+
+	var id string
+	s.db.QueryRow(`SELECT i.id FROM instructors i JOIN user u ON u.id = i.user_id
+	               WHERE lower(u.email) = 'nadia@example.com'`).Scan(&id)
+
+	if w := postSettings(t, h, owner, url.Values{
+		"intent": {"reset_staff_password"}, "instructor": {id},
+		"password": {"second-password"},
+	}); w.Code >= 400 {
+		t.Fatalf("the reset failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// Their old session is gone — if the reason for resetting is that
+	// somebody else has the device, leaving it alive makes the reset
+	// pointless.
+	r := httptest.NewRequest("GET", "/dashboard", nil)
+	r.AddCookie(before)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code == 200 {
+		t.Error("the instructor's existing session survived a password reset")
+	}
+}
+
+// An instructor cannot reset anybody's password, their own colleagues'
+// least of all.
+func TestAnInstructorCannotResetPasswords(t *testing.T) {
+	s, h := testServer(t)
+	var email, ownerID string
+	if err := s.db.QueryRow(`SELECT u.email FROM user u JOIN instructors i ON i.user_id = u.id
+	                         WHERE i.role != 'owner' AND i.deactivated_at IS NULL
+	                         LIMIT 1`).Scan(&email); err != nil {
+		t.Skip("no non-owner instructor")
+	}
+	s.db.QueryRow(`SELECT id FROM instructors WHERE role = 'owner' LIMIT 1`).Scan(&ownerID)
+
+	w := postSettings(t, h, signIn(t, s, email), url.Values{
+		"intent": {"reset_staff_password"}, "instructor": {ownerID},
+		"password": {"taking-over-now"},
+	})
+	if w.Code < 300 {
+		t.Errorf("an instructor reset the owner's password: %d", w.Code)
+	}
+	// And the owner can still get in.
+	if c := signIn(t, s, "owner@owner.com"); c == nil {
+		t.Fatal("the owner's password was changed")
+	}
+}
+
+// Somebody else's record answers "not found", never "forbidden", so the
+// response cannot be used to probe which ids exist.
+func TestResettingAnUnknownInstructorSaysNotFound(t *testing.T) {
+	s, h := testServer(t)
+	w := postSettings(t, h, signIn(t, s, "owner@owner.com"), url.Values{
+		"intent": {"reset_staff_password"}, "instructor": {"i_nonexistent"},
+		"password": {"a-good-password"},
+	})
+	if w.Code < 400 {
+		t.Fatalf("an unknown instructor id was accepted: %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), "Not found") {
+		t.Error("the refusal names something other than not-found")
+	}
+}

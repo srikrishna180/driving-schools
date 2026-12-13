@@ -121,6 +121,14 @@ func (s *Server) buildBookView(r *http.Request) (bookView, error) {
 	if !s.cfg.HasTransmission(transmission) {
 		transmission = ""
 	}
+	// Nothing chosen means the first one the school offers, not "any".
+	// Most learners want an automatic and the rest know to change it,
+	// so starting on neither asks everybody a question that only some
+	// of them have — and left unanswered it offered instructors who
+	// cannot teach in the car the learner has in mind.
+	if transmission == "" && len(s.cfg.Transmissions) > 0 {
+		transmission = s.cfg.Transmissions[0].Value
+	}
 
 	// Whoever can teach it. An instructor teaches in the car they own, so
 	// this decides who can take the booking, not just what gets written

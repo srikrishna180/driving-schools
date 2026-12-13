@@ -1,0 +1,12 @@
+-- Whether this learner wants the logbook tracker on their lessons page.
+--
+-- The three-for-one concession applies to learners going for a licence.
+-- Plenty of customers are not: somebody brushing up before a test
+-- overseas, a nervous driver taking refresher lessons, a fleet driver
+-- being assessed. Counting logbook hours at them is noise about a rule
+-- they are not subject to.
+--
+-- Off by default, because the people it does not apply to cannot be
+-- distinguished from the people it does, and a tracker nobody asked for
+-- is worse than one they turn on in a click.
+ALTER TABLE clients ADD COLUMN show_logbook INTEGER NOT NULL DEFAULT 0;

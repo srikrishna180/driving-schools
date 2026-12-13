@@ -229,6 +229,7 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	mux.HandleFunc("GET /my-bookings/{id}/reschedule/slots", s.handleRescheduleSlots)
 	mux.HandleFunc("POST /my-bookings/{id}/reschedule", s.handleRescheduleSave)
 	mux.HandleFunc("POST /my-bookings/{id}/cancel", s.requireCustomer(s.handleCancelOwnBooking))
+	mux.HandleFunc("POST /my-bookings/logbook", s.requireCustomer(s.handleLogbookToggle))
 	mux.HandleFunc("GET /my-account", s.requireCustomer(s.handleMyAccount))
 	mux.HandleFunc("POST /my-account", s.requireCustomer(s.handleSaveDetails))
 	mux.HandleFunc("POST /availability", s.requireStaff(s.handleAvailabilitySave))

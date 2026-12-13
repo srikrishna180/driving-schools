@@ -127,6 +127,26 @@
             </div>
             {{end}}
 
+            {{/* The owner creates these logins, so the owner has to be
+                 able to rescue one. A forgotten instructor password has
+                 no other answer inside the app: the reset email goes to
+                 an address they may no longer reach. */}}
+            {{if and (not .Self) (not .Deactivated)}}
+            <details class="tier-add">
+              <summary>Reset password</summary>
+              <form hx-post="/settings" hx-target="#main" class="mt-2 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="intent" value="reset_staff_password">
+                <input type="hidden" name="instructor" value="{{.ID}}">
+                <input class="input w-auto grow" name="password" type="password"
+                       minlength="8" required autocomplete="new-password"
+                       placeholder="New password for {{.Name}}"
+                       aria-label="New password for {{.Name}}">
+                <button class="btn btn-quiet" type="submit"
+                        hx-confirm="Set a new password for {{.Name}}? They will be signed out everywhere and will need the new one.">Set it</button>
+              </form>
+            </details>
+            {{end}}
+
             {{if and (not .Self) (ne .Role "owner")}}
             <form hx-post="/settings" hx-target="#main" class="flex items-center gap-2">
               <input type="hidden" name="instructor" value="{{.ID}}">

@@ -271,6 +271,25 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 			"", http.StatusOK)
 		return
 
+	case "reset_staff_password":
+		// The owner creates these logins, so the owner has to be able
+		// to rescue one. See resetStaffPassword.
+		target := r.FormValue("instructor")
+		if err := s.resetStaffPassword(st.TenantID, target,
+			r.FormValue("password"), s.now()); err != nil {
+			redraw("", err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		var name string
+		s.db.QueryRow(`SELECT name FROM instructors WHERE id = ? AND tenant_id = ?`,
+			target, st.TenantID).Scan(&name)
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"staff.password_reset", "Reset the password for "+name,
+			"instructor", target, s.now())
+		redraw(name+" can sign in with the new password. "+
+			"They have been signed out everywhere else.", "", http.StatusOK)
+		return
+
 	case "transmissions":
 		// Which gearboxes this instructor can teach in. Owner-only, like
 		// everything else on this page.

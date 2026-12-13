@@ -24,6 +24,13 @@
 @source "../internal/web/templates";
 
 @theme {
+  /* Every control that can sit on a row beside another is this tall:
+     buttons, text fields, money fields, selects. They were 38, 42 and
+     34, so a Save button next to the rate it saves was four pixels
+     short and the row read as mis-set. Change it here, not per
+     component. */
+  --control-h: 42px;
+
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-head: "Archivo", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -184,7 +191,8 @@ p { text-wrap: pretty; }
   }
 
   .btn {
-    @apply inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-[10px] border border-accent bg-accent px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-xs disabled:cursor-not-allowed disabled:opacity-45 hover:bg-accent-ink hover:border-accent-ink;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-accent bg-accent px-3.5 py-2 text-[13px] font-semibold text-on-accent shadow-xs disabled:cursor-not-allowed disabled:opacity-45 hover:bg-accent-ink hover:border-accent-ink;
+    min-height: var(--control-h);
   }
   .btn-quiet {
     @apply border-line bg-surface font-medium text-ink-2 shadow-none hover:border-line-firm hover:bg-surface-2 hover:text-ink;
@@ -201,7 +209,7 @@ p { text-wrap: pretty; }
 
   .input, .time-input {
     @apply w-full rounded-[10px] border border-line bg-surface px-3 py-2.5 text-base text-ink shadow-xs placeholder:text-ink-3 sm:text-sm;
-    min-height: 42px;
+    min-height: var(--control-h);
   }
   /* A time or a slot length is a few characters wide. Sharing .input's
      w-full made every field on the working-week screen span the whole row,
@@ -915,9 +923,7 @@ p { text-wrap: pretty; }
      box that could be anything. */
   .money-field {
     @apply inline-flex items-stretch overflow-hidden rounded-[10px] border border-line bg-surface shadow-xs;
-    /* The same floor .input has. Without it a money field beside a text
-       field is 4px shorter and the row looks mis-set. */
-    min-height: 42px;
+    min-height: var(--control-h);
   }
   .money-sign {
     @apply flex items-center border-r border-line bg-surface-2 px-2 text-[12px] font-semibold text-ink-3;
@@ -1166,14 +1172,17 @@ p { text-wrap: pretty; }
 @layer components {
   .tier-hours,
   .tier-value {
-    @apply min-h-[34px] w-[4.5ch] rounded-lg border border-line bg-surface px-2 py-1
+    @apply w-[4.5ch] rounded-lg border border-line bg-surface px-2 py-1
            text-center text-[13px] text-ink
            focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft;
   }
+  .tier-hours,
+  .tier-value,
+  .tier-type { min-height: var(--control-h); }
   .tier-value { @apply w-[5.5ch] text-right; }
   .tier-fee { @apply inline-flex items-center gap-1.5; }
   .tier-type {
-    @apply min-h-[34px] rounded-lg border border-line bg-surface px-1.5 py-1 text-[13px] text-ink-2
+    @apply rounded-lg border border-line bg-surface px-1.5 py-1 text-[13px] text-ink-2
            focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft;
   }
   .tier-add > summary {
@@ -1182,4 +1191,17 @@ p { text-wrap: pretty; }
   }
   .tier-add > summary::-webkit-details-marker { display: none; }
   .tier-add > summary::before { content: "+"; @apply text-base leading-none; }
+}
+
+@layer components {
+  /* A button that reads as a link: the logbook tracker is a preference,
+     not an action worth a solid button beside the lessons it sits above. */
+  .linkish {
+    @apply cursor-pointer border-0 bg-transparent p-0 text-[13px] font-medium
+           text-accent underline-offset-2 hover:text-accent-ink hover:underline;
+  }
+  .logbook-offer {
+    @apply flex flex-wrap items-baseline gap-x-2 gap-y-1 px-1;
+  }
+  .logbook .linkish { @apply mt-1; }
 }
