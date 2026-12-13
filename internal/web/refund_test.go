@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -142,13 +143,17 @@ func TestTheRefundRecordMatchesTheRealSchema(t *testing.T) {
 	var tenantID string
 	s.db.QueryRow("SELECT tenant_id FROM bookings WHERE id = ?", id).Scan(&tenantID)
 
-	b := refundable{ID: id, TenantID: tenantID, ClientID: clientID, Price: 70}
+	// Credited, because this booking was paid with credit that the
+	// refund has to reverse: that reversal is the row whose columns
+	// this test exists to check against the real schema.
+	b := refundable{ID: id, TenantID: tenantID, ClientID: clientID,
+		Price: 70, Credited: 70}
 	t.Cleanup(func() {
 		s.db.Exec("DELETE FROM refund_audit_log WHERE booking_id = ?", id)
 		s.db.Exec("DELETE FROM account_credits WHERE source_booking_id = ?", id)
 	})
 
-	reversedID, err := recordRefund(s.db, b, "admin-user", 70, 70, "customer complaint")
+	reversedID, err := recordRefund(s.db, b, "admin-user", 70, "customer complaint")
 	if err != nil {
 		t.Fatalf("recording a refund failed: %v", err)
 	}
@@ -198,16 +203,72 @@ func TestASecondRefundDoesNotClawTheCreditBackTwice(t *testing.T) {
 		s.db.Exec("DELETE FROM account_credits WHERE source_booking_id = ?", id)
 	})
 
-	b := refundable{ID: id, TenantID: tenantID, ClientID: clientID, Price: 70}
-	// First refund reverses the credit; the handler passes reverse=0 on any
-	// later one, which is what this asserts the schema supports.
-	recordRefund(s.db, b, "admin", 40, 70, "")
-	recordRefund(s.db, b, "admin", 30, 0, "")
+	b := refundable{ID: id, TenantID: tenantID, ClientID: clientID,
+		Price: 70, Credited: 70}
+	// Both calls are told the booking carried credit, as two refunds
+	// submitted together both would be: deciding not to reverse twice
+	// is the function's job, under the write lock, and not the
+	// caller's. It used to be the caller's, and a caller that read
+	// before the Stripe call could not see a refund racing it.
+	recordRefund(s.db, b, "admin", 40, "")
+	recordRefund(s.db, b, "admin", 30, "")
 
 	var reversals int
 	s.db.QueryRow(`SELECT count(*) FROM account_credits
 	               WHERE source_booking_id = ? AND amount < 0`, id).Scan(&reversals)
 	if reversals != 1 {
 		t.Errorf("%d credit reversals for one booking, want 1", reversals)
+	}
+}
+
+// Two partial refunds submitted at the same moment. Each used to read
+// the booking before Stripe was called, see no earlier refund, and
+// reverse the credit — taking it off the customer twice for one
+// lesson. The decision now happens under the write lock.
+func TestSimultaneousRefundsReverseTheCreditOnlyOnce(t *testing.T) {
+	s, _ := testServer(t)
+	id, clientID := seedBooking(t, s, "user2@user2.com", 21)
+
+	var tenantID string
+	s.db.QueryRow("SELECT tenant_id FROM bookings WHERE id = ?", id).Scan(&tenantID)
+	t.Cleanup(func() {
+		s.db.Exec("DELETE FROM refund_audit_log WHERE booking_id = ?", id)
+		s.db.Exec("DELETE FROM account_credits WHERE source_booking_id = ?", id)
+	})
+
+	b := refundable{ID: id, TenantID: tenantID, ClientID: clientID,
+		Price: 70, Credited: 70}
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			recordRefund(s.db, b, "admin", 10, "")
+		}()
+	}
+	close(start)
+	wg.Wait()
+
+	var reversals int
+	var reversed float64
+	s.db.QueryRow(`SELECT count(*), coalesce(sum(amount), 0) FROM account_credits
+	               WHERE source_booking_id = ? AND amount < 0`, id).
+		Scan(&reversals, &reversed)
+
+	if reversals != 1 {
+		t.Errorf("%d credit reversals from four simultaneous refunds, want 1 "+
+			"(the customer lost %v of credit for one lesson)", reversals, -reversed)
+	}
+
+	// Every refund must still be recorded: not reversing twice is not a
+	// licence to lose one.
+	var logged int
+	s.db.QueryRow(`SELECT count(*) FROM refund_audit_log WHERE booking_id = ?`, id).
+		Scan(&logged)
+	if logged != 4 {
+		t.Errorf("%d refunds recorded of 4; the audit log must hold every one", logged)
 	}
 }
