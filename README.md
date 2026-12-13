@@ -287,6 +287,7 @@ there is nothing to ask permission for.
 
 ```
 SENTRY_DSN=https://…        # errors; no cookies, runs without consent
+APP_ENV=production          # tags events; defaults to development
 GOOGLE_ADS_ID=AW-123456789
 GOOGLE_ADS_PAID_LABEL=…     # a booking that took money
 GOOGLE_ADS_BOOKING_LABEL=…  # any booking, including credit-paid

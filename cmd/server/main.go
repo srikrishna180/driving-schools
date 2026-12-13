@@ -97,12 +97,12 @@ func main() {
 
 	srv := &http.Server{
 		Addr: addr,
-		Handler: web.New(
+		Handler: observe.Middleware(web.New(
 			db, config.DriveAcademy, sessions, google, secret, appURL,
 			payment.New(os.Getenv("STRIPE_SECRET_KEY"), os.Getenv("STRIPE_WEBHOOK_SECRET")),
 			os.Getenv("STRIPE_PUBLISHABLE_KEY"),
 			mail,
-		).Routes(web.Static()),
+		).Routes(web.Static()), reporting),
 		// A client that opens a connection and says nothing must not hold a
 		// slot open indefinitely.
 		ReadHeaderTimeout: 5 * time.Second,

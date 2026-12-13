@@ -9,11 +9,13 @@ package observe
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/getsentry/sentry-go"
+	sentryhttp "github.com/getsentry/sentry-go/http"
 )
 
 // Start initialises error reporting and returns a flush function.
@@ -120,4 +122,28 @@ func (h SlogHandler) WithAttrs(as []slog.Attr) slog.Handler {
 
 func (h SlogHandler) WithGroup(name string) slog.Handler {
 	return SlogHandler{h.Handler.WithGroup(name)}
+}
+
+// Middleware gives reported errors their request, and catches panics.
+//
+// Without it the slog handler still reports, but every event arrives
+// with no idea which URL produced it — and a handler that panics
+// reports nothing at all, because net/http quietly recovers it per
+// connection and the customer just sees a dead page.
+//
+// Returns the handler untouched when reporting is off, so a clone with
+// no DSN pays nothing and behaves identically.
+func Middleware(h http.Handler, enabled bool) http.Handler {
+	if !enabled {
+		return h
+	}
+	// Repanic so net/http's own recovery still ends the request the way
+	// it always did; this only adds the report. Without it Sentry
+	// swallows the panic and the client waits for a response that is
+	// never written.
+	return sentryhttp.New(sentryhttp.Options{
+		Repanic: true,
+		// Errors only, so there is no transaction to wait on.
+		Timeout: 2 * time.Second,
+	}).Handle(h)
 }
