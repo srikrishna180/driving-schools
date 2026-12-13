@@ -140,6 +140,9 @@
        in the confirmation instead, where it is read rather than typed. */}}
   {{if and .Staff.IsOwner (gt $r.Refundable 0.0)}}
   <form method="post" action="/bookings/{{$r.ID}}/refund">
+    {{/* So the owner lands back on the search they were looking at,
+         rather than the top of the whole list. */}}
+    <input type="hidden" name="q" value="{{$.Query}}">
     <button class="btn btn-danger" type="submit"
             hx-confirm="Refund {{money $r.Refundable}} to {{$r.ClientName}}'s card? This cannot be undone from here.">Refund</button>
   </form>

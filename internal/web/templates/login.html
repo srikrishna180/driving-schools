@@ -17,6 +17,16 @@
       hx-post="/login" hx-target="#login-form" hx-swap="innerHTML">
   {{if .Error}}<div class="note note-bad" role="alert">{{.Error}}</div>{{end}}
 
+  {{/* Finishing the reset form lands here. Without a word, a bare
+       login form looks the same whether the new password saved or
+       not — and somebody who has just been locked out is exactly the
+       person who needs telling. */}}
+  {{if .PasswordReset}}
+  <div class="note note-good" role="status">
+    <strong>Your password has been changed.</strong>
+    Sign in with the new one.
+  </div>
+  {{end}}
   {{/* Their password still works — the app, not the credential, is what
        ends their access — so without this they sign in successfully and
        cannot understand why the dashboard is gone. */}}
