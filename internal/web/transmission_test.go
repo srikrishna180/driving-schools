@@ -54,12 +54,19 @@ func TestTheBookingPageOffersOnlyInstructorsWhoTeachThatGearbox(t *testing.T) {
 		t.Error("someone who teaches automatic was left off the automatic page")
 	}
 
-	// With no gearbox asked for, everybody is available.
-	all := body(t, h, "/book")
-	for _, id := range []string{autoOnly, manualOnly, both} {
-		if !strings.Contains(all, id) {
-			t.Errorf("instructor %s missing when no transmission was chosen", id)
-		}
+	// Arriving with nothing chosen is the same as choosing the first
+	// gearbox the school offers. Most learners want an automatic and
+	// the rest know to change it, so the page starts somewhere real
+	// rather than asking everybody a question only some of them have.
+	fresh := body(t, h, "/book")
+	if strings.Contains(fresh, manualOnly) {
+		t.Error("a manual-only instructor was offered on a page defaulting to automatic")
+	}
+	if !strings.Contains(fresh, autoOnly) || !strings.Contains(fresh, both) {
+		t.Error("an automatic instructor was left off the default page")
+	}
+	if !strings.Contains(fresh, "transmission=manual") {
+		t.Error("there is no way to switch to manual from the default page")
 	}
 }
 

@@ -46,6 +46,7 @@
 {{define "booking-success"}}
 <section class="narrow stack center">
   {{if .Found}}
+    {{template "conversion" .Conversion}}
     <h1 class="page-title">Payment received</h1>
     <p class="muted">Your lesson on {{formatDateTimeLong .StartTime}}{{if .Instructor}} with {{.Instructor}}{{end}} is confirmed.</p>
     <p class="muted">Times shown in {{.Timezone}}.</p>

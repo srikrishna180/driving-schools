@@ -73,10 +73,20 @@ type Server struct {
 	// catalogue caches what the school sells, which moved out of cfg and
 	// into the database so the owner can change it.
 	catalogue catalogueCache
+	// tracking holds whatever analytics and advertising keys this
+	// deployment was given. Empty is the normal state for a fresh
+	// clone, and every tag is written to do nothing when it is.
+	tracking Tracking
+
 	// Now is injectable: half the behaviour here depends on the time, and a
 	// test that uses the real clock is a test that fails one day a year.
 	Now func() time.Time
 }
+
+// secureCookies mirrors the session manager: cookies are Secure wherever
+// sessions are, so a deployment does not end up with one of the two
+// marked and the other not.
+func (s *Server) secureCookies() bool { return s.sessions.Secure }
 
 func New(db *store.DB, cfg config.School, sessions *auth.Manager, google *auth.Google, secret, appURL string,
 	stripeClient *payment.Client, stripeKey string, mail email.Sender) *Server {
@@ -88,6 +98,7 @@ func New(db *store.DB, cfg config.School, sessions *auth.Manager, google *auth.G
 		google:    google,
 		secret:    secret,
 		appURL:    strings.TrimSuffix(appURL, "/"),
+		tracking:  LoadTracking(),
 		stripe:    stripeClient,
 		stripeKey: stripeKey,
 		mail:      mail,
@@ -141,6 +152,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 
 	// Generated from the routes and the package list, so neither can
 	// drift from what is actually served.
+	// A plain form post, so the choice can be made before any of the
+	// JavaScript it governs has loaded.
+	mux.HandleFunc("POST /consent", s.handleConsent)
 	mux.HandleFunc("GET /robots.txt", s.handleRobots)
 	mux.HandleFunc("GET /sitemap.xml", s.handleSitemap)
 
@@ -180,8 +194,6 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	s.appAPIRoutes(mux)
 	mux.HandleFunc("GET /packages", s.handlePackages)
 	mux.HandleFunc("GET /packages/{slug}", s.handleBuyPackage)
-	mux.HandleFunc("GET /accept-invite", s.handleAcceptForm)
-	mux.HandleFunc("POST /accept-invite", s.handleAccept)
 
 	// Authenticated by the token in the URL: a calendar app cannot log in.
 	mux.HandleFunc("GET /calendar/{id}", s.handleCalendarFeed)
@@ -190,6 +202,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
+	// Any signed-in person, whatever their role. It can only ever touch
+	// the account behind the session making the request.
+	mux.HandleFunc("POST /password", s.handleChangePassword)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotForm)
 	mux.HandleFunc("POST /forgot-password", s.handleForgot)
 	mux.HandleFunc("GET /reset-password", s.handleResetForm)
@@ -209,10 +224,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// an individual instructor never teaches.
 	mux.HandleFunc("GET /clients", s.requireOwner(s.handleClients))
 	// Also owner-only: it names customers and staff across the whole school.
+	mux.HandleFunc("GET /insights", s.requireOwner(s.handleInsights))
 	mux.HandleFunc("GET /activity", s.requireOwner(s.handleActivity))
 	// Owner-only: it shows colleagues' addresses and can grant owner powers.
-	mux.HandleFunc("GET /team", s.requireOwner(s.handleTeam))
-	mux.HandleFunc("POST /team", s.requireOwner(s.handleInvite))
 
 	// Customers — a separate boundary from staff, so neither sees the
 	// other's navigation over their own account.
@@ -230,6 +244,7 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	mux.HandleFunc("GET /my-bookings/{id}/reschedule/slots", s.handleRescheduleSlots)
 	mux.HandleFunc("POST /my-bookings/{id}/reschedule", s.handleRescheduleSave)
 	mux.HandleFunc("POST /my-bookings/{id}/cancel", s.requireCustomer(s.handleCancelOwnBooking))
+	mux.HandleFunc("POST /my-bookings/logbook", s.requireCustomer(s.handleLogbookToggle))
 	mux.HandleFunc("GET /my-account", s.requireCustomer(s.handleMyAccount))
 	mux.HandleFunc("POST /my-account", s.requireCustomer(s.handleSaveDetails))
 	mux.HandleFunc("POST /availability", s.requireStaff(s.handleAvailabilitySave))
@@ -242,7 +257,7 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// Owner-only: this page names every colleague's rate and email.
 	mux.HandleFunc("GET /catalogue", s.requireOwner(s.handleCatalogue))
 	mux.HandleFunc("POST /catalogue", s.requireOwner(s.handleCatalogueSave))
-	mux.HandleFunc("GET /settings", s.requireOwner(s.handleSettings))
+	mux.HandleFunc("GET /settings", s.requireStaff(s.handleSettings))
 	mux.HandleFunc("POST /settings", s.requireOwner(s.handleSettingsSave))
 	mux.HandleFunc("GET /bookings/new", s.requireStaff(s.handleNewBooking))
 	mux.HandleFunc("GET /bookings/new/slots", s.requireStaff(s.handleNewBookingSlots))

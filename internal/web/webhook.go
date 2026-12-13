@@ -166,6 +166,18 @@ func (s *Server) fulfil(ctx context.Context, intent payment.Intent) error {
 				"instructor", m["instructorId"], "email", m["guestEmail"])
 			return nil // acknowledged; retrying cannot free the slot
 		}
+		if errors.Is(err, booking.ErrCreditSpent) {
+			// The credit this payment was quoted against went on another
+			// booking between the intent opening and Stripe calling us.
+			// The card portion was still captured, so this needs a human
+			// for the same reason as above — and acknowledging matters
+			// just as much, because the credit is not coming back and
+			// Stripe would otherwise retry this for days.
+			slog.Error("PAID BUT CREDIT ALREADY SPENT — needs a human",
+				"intent", intent.ID, "credit", creditUsed,
+				"start", m["startTime"], "email", m["guestEmail"])
+			return nil
+		}
 		return err
 	}
 

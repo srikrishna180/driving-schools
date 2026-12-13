@@ -72,7 +72,9 @@
        and squeezed Status against a column of buttons; the actions
        column in particular has to hug the right edge, or every row
        without buttons leaves a hole where the alignment should be. */}}
-  <div class="hidden rounded-xl border border-line bg-surface lg:block">
+  {{/* overflow-hidden, or the head's fill and the first and last rows
+     square off the corners this border just rounded. */}}
+  <div class="hidden overflow-hidden rounded-xl border border-line bg-surface lg:block">
     <table class="booking-table">
       <colgroup>
         <col class="w-[17%]">
@@ -123,24 +125,26 @@
 <div class="mt-3 flex flex-wrap items-center gap-1.5 lg:mt-0 lg:flex-nowrap lg:justify-end">
   {{if and $r.Mine (eq $r.Status "confirmed")}}
   <form hx-post="/bookings/{{$r.ID}}/action" hx-target="#booking-list" hx-swap="innerHTML" class="flex flex-wrap gap-1.5 lg:flex-nowrap">
-    <button class="btn btn-quiet" name="intent" value="complete">Done</button>
+    <button class="btn" name="intent" value="complete">Done</button>
     <button class="btn btn-quiet" name="intent" value="no_show"
             hx-confirm="Mark {{$r.ClientName}} as a no-show? A fee may apply.">No-show</button>
-    <button class="btn btn-quiet" name="intent" value="cancel_school"
+    <button class="btn btn-danger" name="intent" value="cancel_school"
             hx-confirm="Cancel this lesson? {{$r.ClientName}} is credited in full.">Cancel</button>
   </form>
   {{end}}
 
-  {{/* The amount and the button are one control, not two things that
-       happen to be next to each other: a bare box with "70.00" in it,
-       floating beside a red button, reads as a stray field. */}}
+  {{/* No amount box. It was pre-filled with the price, which the row
+       already states two columns to the left, so it read as a number
+       asking to be retyped. The handler treats an empty amount as "all
+       that is left", which is what this button sends — the figure goes
+       in the confirmation instead, where it is read rather than typed. */}}
   {{if and .Staff.IsOwner (gt $r.Refundable 0.0)}}
-  <form method="post" action="/bookings/{{$r.ID}}/refund" class="refund-group">
-    <span class="refund-sign" aria-hidden="true">$</span>
-    <input class="refund-amount" name="amount" inputmode="decimal"
-           placeholder="{{printf "%.2f" $r.Refundable}}" aria-label="Refund amount">
-    <button class="refund-go" type="submit"
-            hx-confirm="Refund {{$r.ClientName}} to their card? This cannot be undone from here.">Refund</button>
+  <form method="post" action="/bookings/{{$r.ID}}/refund">
+    {{/* So the owner lands back on the search they were looking at,
+         rather than the top of the whole list. */}}
+    <input type="hidden" name="q" value="{{$.Query}}">
+    <button class="btn btn-danger" type="submit"
+            hx-confirm="Refund {{money $r.Refundable}} to {{$r.ClientName}}'s card? This cannot be undone from here.">Refund</button>
   </form>
   {{end}}
 </div>
@@ -171,7 +175,6 @@
   <a href="/availability" class="{{if eq .Nav "availability"}}on{{end}}">Availability</a>
   {{if .Staff.IsOwner}}<a href="/clients" class="{{if eq .Nav "clients"}}on{{end}}">Learners</a>
   <a href="/activity" class="{{if eq .Nav "activity"}}on{{end}}">Activity</a>
-  <a href="/team" class="{{if eq .Nav "team"}}on{{end}}">Team</a>
   <a href="/settings" class="{{if eq .Nav "settings"}}on{{end}}">Settings</a>{{end}}
   <span class="grow"></span>
   <form method="post" action="/logout" hx-post="/logout">

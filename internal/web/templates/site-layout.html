@@ -12,6 +12,19 @@
   <meta property="og:title" content="{{.Title}}">
   <meta property="og:description" content="{{.Description}}">
   <meta property="og:url" content="{{.AppURL}}{{.Path}}">
+  {{/* Without an image, a link pasted into WhatsApp or Messenger renders
+       as a bare grey box. Most of this business arrives by word of
+       mouth between parents, and that share is the first thing anybody
+       sees of it. Absolute: the scrapers do not resolve relative
+       paths. */}}
+  <meta property="og:image" content="{{.AppURL}}{{asset "/static/images/lesson-car.jpg"}}">
+  <meta property="og:image:alt" content="A driving lesson with {{.Site.Name}}">
+  <meta property="og:site_name" content="{{.Site.Name}}">
+  <meta property="og:locale" content="en_AU">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{.Title}}">
+  <meta name="twitter:description" content="{{.Description}}">
+  <meta name="twitter:image" content="{{.AppURL}}{{asset "/static/images/lesson-car.jpg"}}">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,6 +32,8 @@
   <link rel="stylesheet" href="{{asset "/static/site.css"}}">
 
   <meta name="htmx-config" content='{"extensions": ""}'>
+
+  {{template "tracking-tags" .}}
 
   {{/*
     Speculation rules: the browser fetches, parses and renders a page while
@@ -67,6 +82,7 @@
   {{template "site-head" .}}
   <main>{{template "site-body" .}}</main>
   {{template "site-foot" .}}
+{{template "consent-banner" .}}
 </body>
 </html>{{end}}
 

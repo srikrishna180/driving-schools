@@ -9,8 +9,12 @@ import (
 	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
+
+	"github.com/srikrishna180/driving-schools/internal/booking"
 
 	"github.com/srikrishna180/driving-schools/internal/domain"
 	"github.com/srikrishna180/driving-schools/internal/hx"
@@ -45,6 +49,70 @@ var funcs = template.FuncMap{
 		return naive
 	},
 	"money": func(v float64) string { return fmt.Sprintf("$%.2f", v) },
+
+	// Whole numbers stay whole: "18 lessons", never "18.0".
+	"num": func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) },
+
+	// One decimal, and no trailing ".0" — a cancellation rate of 12%
+	// should not read as 12.0%.
+	// One decimal, then drop a trailing ".0": a rate of 12% should not
+	// read as 12.0%, and an hour computed from two julianday values is
+	// 0.9999999962747097 before it is rounded.
+	"pct1":   oneDecimal,
+	"hours1": oneDecimal,
+
+	// The arrow carries the direction, so the figure beside it does
+	// not need a minus sign as well.
+	"abs": math.Abs,
+
+	// Bar heights. A zero maximum would divide by zero, and a month
+	// with no lessons at all is exactly when that happens.
+	"barPct": func(v, max int) string {
+		if max <= 0 {
+			return "0"
+		}
+		pct := float64(v) / float64(max) * 100
+		// A real but tiny value still gets a visible sliver, because a
+		// bar of zero height is indistinguishable from no data.
+		if v > 0 && pct < 3 {
+			pct = 3
+		}
+		return strconv.FormatFloat(pct, 'f', 1, 64)
+	},
+
+	// Utilisation can exceed 100 — an instructor who worked outside
+	// their own template — and a bar wider than its track overflows
+	// the card, so it is clamped for the width only. The figure
+	// printed beside it is never clamped.
+	"capPct": func(v float64) string {
+		if v < 0 {
+			v = 0
+		}
+		if v > 100 {
+			v = 100
+		}
+		return strconv.FormatFloat(v, 'f', 1, 64)
+	},
+
+	"maxLessons": func(ms []booking.MonthPoint) int {
+		max := 0
+		for _, m := range ms {
+			if m.Lessons > max {
+				max = m.Lessons
+			}
+		}
+		return max
+	},
+
+	"maxDemand": func(ds []booking.DemandSlot) int {
+		max := 0
+		for _, d := range ds {
+			if d.Lessons > max {
+				max = d.Lessons
+			}
+		}
+		return max
+	},
 
 	// A created_at as better-auth and the ledger write it:
 	// "2026-08-31 03:21:10", space-separated and with seconds, rather than
@@ -114,6 +182,13 @@ var funcs = template.FuncMap{
 		return fmt.Sprintf("%g hours", h)
 	},
 	"feeAmount": domain.FormatFee,
+
+	// The same numbers as "hours" and "feeAmount", but bare, for the
+	// value of an input. "12 hours" and "100%" are sentences; typing
+	// into one and saving it would send the unit back as part of the
+	// figure.
+	"hoursValue": func(h float64) string { return trimZeros(h) },
+	"feeValue":   func(v float64) string { return trimZeros(v) },
 	"initial": func(name string) string {
 		for _, r := range name {
 			return string(r)
@@ -279,4 +354,19 @@ func renderPublicIndexed(w http.ResponseWriter, r *http.Request, name string, da
 func fail(w http.ResponseWriter, r *http.Request, status int, message string) {
 	slog.Warn("request refused", "status", status, "path", r.URL.Path, "message", message)
 	renderNamed(w, r, "error-note", message, status)
+}
+
+// trimZeros prints a number the way somebody would type it: 12, not
+// 12.00, and 2.5 kept as 2.5.
+// oneDecimal rounds first and tidies second. Formatting a float at
+// full precision is how "1 hour" reached the page as
+// "0.9999999962747097 h".
+func oneDecimal(v float64) string {
+	s := strconv.FormatFloat(v, 'f', 1, 64)
+	return strings.TrimSuffix(s, ".0")
+}
+
+func trimZeros(v float64) string {
+	s := strconv.FormatFloat(v, 'f', -1, 64)
+	return s
 }

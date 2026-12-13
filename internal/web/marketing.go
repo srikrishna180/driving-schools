@@ -53,6 +53,13 @@ type sitePage struct {
 	SignedIn    bool
 	AccountHref string
 	Schema      template.JS
+
+	// Tracking, and what this visitor has said about it. Consented is
+	// what decides whether a third-party tag is written into the page
+	// at all; ConsentAnswered is whether to keep asking.
+	Tracking        Tracking
+	Consented       bool
+	ConsentAnswered bool
 	// WithApp pulls in the application stylesheet and htmx, for the public
 	// pages that embed a booking widget. The brochure pages do not, so they
 	// ship no JavaScript at all.
@@ -119,16 +126,19 @@ func (s *Server) site(r *http.Request, fragment, title, description string) site
 	}
 
 	p := sitePage{
-		Fragment:    fragment,
-		Title:       title,
-		Description: description,
-		Path:        r.URL.Path,
-		AppURL:      s.appURL,
-		Site:        s.content,
-		Nav:         siteNav,
-		Year:        s.now().Year(),
-		SignedIn:    signedIn,
-		AccountHref: account,
+		Fragment:        fragment,
+		Title:           title,
+		Description:     description,
+		Path:            r.URL.Path,
+		AppURL:          s.appURL,
+		Tracking:        s.tracking,
+		Consented:       consentGiven(r),
+		ConsentAnswered: consentAnswered(r),
+		Site:            s.content,
+		Nav:             siteNav,
+		Year:            s.now().Year(),
+		SignedIn:        signedIn,
+		AccountHref:     account,
 	}
 	p.Schema = template.JS(s.schema())
 	return p
@@ -413,10 +423,10 @@ func (s *Server) handleSiteTerms(w http.ResponseWriter, r *http.Request) {
 		"The terms you agree to when booking a lesson with "+s.content.Name+".")
 
 	// Widest window first, which is the order a customer meets them.
-	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	tiers := append([]domain.FeeTier(nil), s.school().CancellationTiers...)
 	sort.Slice(tiers, func(i, j int) bool { return tiers[i].WithinHours > tiers[j].WithinHours })
 	p.Cancellation = tiers
-	p.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers})
+	p.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.school().CancellationTiers})
 
 	s.renderSite(w, r, p)
 }

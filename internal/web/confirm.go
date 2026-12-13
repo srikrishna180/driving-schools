@@ -34,7 +34,12 @@ type confirmView struct {
 	TransmissionLabel string
 
 	// Set once a payment has been opened.
-	ClientSecret   string
+	ClientSecret string
+	// Reaching the card form, which is the top of the paying funnel.
+	// The step before booking_paid. As an Ads
+	// conversion it is mostly noise, so it only reaches Google if the
+	// deployment sets a label for it.
+	Conversion     conversionView
 	PublishableKey string
 
 	Name, Email, Phone, Address string
@@ -228,12 +233,14 @@ func (s *Server) handlePay(w http.ResponseWriter, r *http.Request) {
 		})
 	if err != nil {
 		slog.Error("could not open a payment", "err", err)
-		view.Error = "We couldn't start the payment. Please try again."
+		view.Error = paymentOpenFailed(err)
 		renderNamed(w, r, "confirm-form", view, http.StatusBadGateway)
 		return
 	}
 
 	view.ClientSecret = intent.ClientSecret
+	view.Conversion = s.conversion(r, "booking_started",
+		s.tracking.AdsStartedLabel, intent.ID, view.Price)
 	renderNamed(w, r, "confirm-pay", view, http.StatusOK)
 }
 
@@ -287,6 +294,17 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 			renderNamed(w, r, "confirm-form", view, http.StatusConflict)
 			return
 		}
+		if errors.Is(err, booking.ErrCreditSpent) {
+			// Two tabs, or a double-click: the balance this page was
+			// built from has gone on another booking since. Nothing is
+			// wrong with the lesson, so say what happened rather than
+			// "couldn't complete", which reads as a fault and loses the
+			// sale.
+			view.Error = "Your account credit has already been used on " +
+				"another booking. Reload this page to see what's left."
+			renderNamed(w, r, "confirm-form", view, http.StatusConflict)
+			return
+		}
 		slog.Error("credit booking failed", "err", err)
 		view.Error = "Couldn't complete your booking just now."
 		renderNamed(w, r, "confirm-form", view, http.StatusInternalServerError)
@@ -303,8 +321,11 @@ func (s *Server) bookWithCredit(w http.ResponseWriter, r *http.Request,
 		Transmission: view.TransmissionLabel,
 	}, "lesson"))
 
-	hx.SeeOther(w, r, "/my-bookings")
-	_ = made
+	// Carries the booking so the page it lands on can report the
+	// conversion once, against an id Google can de-duplicate on. A
+	// booking paid with credit took no new money, so it is reported as
+	// a booking made and not as a sale.
+	hx.SeeOther(w, r, "/my-bookings?booked="+made.BookingID)
 }
 
 // bookWithCreditJSON is the same booking as bookWithCredit, for the API.

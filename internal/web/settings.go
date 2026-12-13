@@ -3,6 +3,8 @@ package web
 import (
 	"database/sql"
 	"errors"
+	"github.com/srikrishna180/driving-schools/internal/config"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -59,8 +61,20 @@ type settingsView struct {
 	Team     []staffSetting
 
 	// The published scale, for display.
-	Cancellation []domain.FeeTier
+	Cancellation []booking.Tier
 	NoticeWindow float64
+
+	// Every signed-in person can change their own password, so this
+	// card is the one part of the page a non-owner sees.
+	Password passwordCard
+
+	// Raising a rate here can make a fixed price on the shop page stop
+	// being a discount, and the owner cannot see that page from this one.
+	PriceWarnings []config.PriceAnomaly
+	Unchargeable  []config.Unchargeable
+
+	// The scheduling numbers that used to need a developer and a deploy.
+	Rules booking.Rules
 
 	Message string
 	Error   string
@@ -93,17 +107,43 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		return settingsView{}, err
 	}
 
+	live := s.school()
+
 	v := settingsView{
-		Title:      "Settings",
-		SchoolName: schoolName,
-		Staff:      st,
-		Nav:        "settings",
-		Timezone:   tz,
-		Message:    message,
-		Error:      errMsg,
+		Title:         "Settings",
+		SchoolName:    schoolName,
+		Staff:         st,
+		Nav:           "settings",
+		Timezone:      tz,
+		Message:       message,
+		Error:         errMsg,
+		Password:      s.passwordCardFor(st.ID, st.Email),
+		PriceWarnings: s.priceAnomalies(st.TenantID),
+		Unchargeable:  s.unchargeable(st.TenantID),
+		Rules: booking.Rules{
+			MinimumNoticeHours:  live.MinimumNoticeHours,
+			BookingWindowDays:   live.BookingWindowDays,
+			TravelBufferMinutes: live.TravelBufferMinutes,
+		},
 	}
 
-	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	// An instructor reaches this page for one thing: their own
+	// password. Everything below names colleagues, their hourly rates
+	// and the fee schedule, which is the owner's business.
+	//
+	// The guard is here and not in the template. Hiding a card still
+	// renders the data into the page, where anybody can read it.
+	if !st.IsOwner() {
+		return v, nil
+	}
+
+	// Read with their ids, so each row can be edited in place. Widest
+	// window first: that is how the terms are written and read, even
+	// though the fee maths wants them the other way round.
+	tiers, err := booking.Tiers(s.db, st.TenantID)
+	if err != nil {
+		slog.Error("settings: could not read the cancellation scale", "err", err)
+	}
 	for i := 0; i < len(tiers); i++ {
 		for j := i + 1; j < len(tiers); j++ {
 			if tiers[j].WithinHours > tiers[i].WithinHours {
@@ -112,7 +152,7 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		}
 	}
 	v.Cancellation = tiers
-	v.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers})
+	v.NoticeWindow = domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.school().CancellationTiers})
 
 	// Deactivated staff are listed too: history keeps naming them, and
 	// taking somebody back has to be possible from here.
@@ -181,6 +221,93 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 			"settings.school", "School details changed", "tenant", st.TenantID, s.now())
 		redraw("Saved.", "", http.StatusOK)
 
+	case "tier":
+		// Add or edit one step of the cancellation scale.
+		hours, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("hours")), 64)
+		if err != nil {
+			redraw("", "Enter the notice window in hours.", http.StatusBadRequest)
+			return
+		}
+		fee, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("fee")), 64)
+		if err != nil {
+			redraw("", "Enter the fee.", http.StatusBadRequest)
+			return
+		}
+		feeType := domain.FeePercent
+		if r.FormValue("feeType") == string(domain.FeeFlat) {
+			feeType = domain.FeeFlat
+		}
+
+		err = booking.SaveTier(s.db, st.TenantID, r.FormValue("tier"), domain.FeeTier{
+			WithinHours: hours, FeeType: feeType, FeeValue: fee,
+		})
+		if errors.Is(err, booking.ErrNoTier) {
+			redraw("", "That rule isn't there any more.", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			// Validation messages describe the input, so they travel with
+			// the rule that rejected them rather than being reworded here.
+			redraw("", upperFirst(err.Error())+".", http.StatusBadRequest)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.cancellation", "Cancellation terms changed", "tenant", st.TenantID, s.now())
+		redraw("Saved. The terms page says the same thing.", "", http.StatusOK)
+
+	case "remove_tier":
+		err := booking.DeleteTier(s.db, st.TenantID, r.FormValue("tier"))
+		if errors.Is(err, booking.ErrNoTier) {
+			redraw("", "That rule isn't there any more.", http.StatusNotFound)
+			return
+		}
+		if err != nil {
+			redraw("", "Couldn't remove that rule.", http.StatusInternalServerError)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.cancellation", "Cancellation terms changed", "tenant", st.TenantID, s.now())
+		redraw("Removed. The terms page says the same thing.", "", http.StatusOK)
+
+	case "add_staff":
+		// Replaces invitations. See createStaffLogin for why a school
+		// this size is better served by handing somebody a password
+		// than by waiting on an email.
+		err := s.createStaffLogin(st.TenantID, r.FormValue("name"), r.FormValue("email"),
+			r.FormValue("password"), "instructor", s.now())
+		if err != nil {
+			redraw("", err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"staff.created", "Added "+strings.TrimSpace(r.FormValue("name"))+" to the team",
+			"instructor", "", s.now())
+		redraw(strings.TrimSpace(r.FormValue("name"))+" can sign in now. "+
+			"Give them the password you just set — they can change it from Settings.",
+			"", http.StatusOK)
+		return
+
+	case "reset_staff_password":
+		// The owner creates these logins, so the owner has to be able
+		// to rescue one. See resetStaffPassword.
+		target := r.FormValue("instructor")
+		if err := s.resetStaffPassword(st.TenantID, target,
+			r.FormValue("password"), s.now()); err != nil {
+			redraw("", err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		var name string
+		s.db.QueryRow(`SELECT name FROM instructors WHERE id = ? AND tenant_id = ?`,
+			target, st.TenantID).Scan(&name)
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"staff.password_reset", "Reset the password for "+name,
+			"instructor", target, s.now())
+		redraw(name+" can sign in with the new password. "+
+			"They have been signed out everywhere else.", "", http.StatusOK)
+		return
+
 	case "transmissions":
 		// Which gearboxes this instructor can teach in. Owner-only, like
 		// everything else on this page.
@@ -211,11 +338,52 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 			redraw("Saved.", "", http.StatusOK)
 		}
 
+	case "rules":
+		notice, errN := strconv.ParseFloat(strings.TrimSpace(r.FormValue("notice")), 64)
+		window, errW := strconv.Atoi(strings.TrimSpace(r.FormValue("window")))
+		buffer, errB := strconv.Atoi(strings.TrimSpace(r.FormValue("buffer")))
+		if errN != nil || errW != nil || errB != nil {
+			redraw("", "Those all have to be numbers.", http.StatusBadRequest)
+			return
+		}
+
+		rules := booking.Rules{
+			MinimumNoticeHours:  notice,
+			BookingWindowDays:   window,
+			TravelBufferMinutes: buffer,
+		}
+		// Checked before saving rather than after: a combination that
+		// empties the calendar looks like an outage, and the owner who
+		// set it is the last person who would suspect a setting.
+		if msg := booking.ValidateRules(rules); msg != "" {
+			redraw("", msg, http.StatusBadRequest)
+			return
+		}
+		if err := booking.SaveRules(s.db, st.TenantID, rules); err != nil {
+			redraw("", "Couldn't save those.", http.StatusInternalServerError)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.rules", "Changed the booking rules", "", "", s.now())
+		redraw("Saved. The booking page uses these straight away.", "", http.StatusOK)
+
 	case "rate":
 		id := r.FormValue("instructor")
 		rate, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("rate")), 64)
 		if err != nil || rate < 0 {
 			redraw("", "An hourly rate has to be a number.", http.StatusBadRequest)
+			return
+		}
+		// Zero used to save happily and price every lesson at $0.00,
+		// which Stripe will not open a payment for — so the booking page
+		// kept advertising the lesson and failed at the card form. A
+		// learner who gets that far and leaves is indistinguishable from
+		// one who never came, so nobody would have found out.
+		if rate == 0 {
+			redraw("", "An hourly rate has to be more than zero — at $0 "+
+				"every lesson prices at nothing and nobody can book.",
+				http.StatusBadRequest)
 			return
 		}
 		if _, err := s.db.Exec(`UPDATE instructors SET hourly_rate = ?
@@ -255,7 +423,7 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		zone := s.timezone()
 		today := domain.TodayIn(zone, s.now())
 		res, err := booking.CancelForLeave(s.db, id, today, theEndOfTime,
-			actorFor(st), s.now(), zone, s.cfg.CancellationTiers)
+			actorFor(st), s.now(), zone, s.school().CancellationTiers)
 		if err != nil {
 			redraw("", "Couldn't cancel their lessons.", http.StatusInternalServerError)
 			return
@@ -460,4 +628,16 @@ func nullIfBlank(v string) any {
 		return nil
 	}
 	return v
+}
+
+// upperFirst starts a validation message with a capital.
+//
+// The messages are written lower-case where they are raised, because they
+// describe the input and travel with the rule that rejected it. On screen
+// they are sentences.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

@@ -141,6 +141,15 @@ func (s *Server) handleBookingSuccess(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if v.Found {
+		// Both, deliberately. Every confirmed booking is "booking made";
+		// one that took money is also "paid booking", and only that one
+		// carries a value. An Ads account optimising on a figure that
+		// includes credit-paid bookings optimises for the wrong ones.
+		v.Conversion = s.conversion(r, "booking_paid",
+			s.tracking.AdsPaidLabel, v.BookingID, v.Price)
+	}
+
 	if !v.SignedIn {
 		// The public site's chrome, which is what the guest was looking at
 		// a second ago. renderApp falls back to the pre-auth shell without
@@ -160,6 +169,11 @@ type successView struct {
 	StartTime  string
 	Price      float64
 	Instructor string
+	// Conversion fires only when the booking is actually there: a
+	// redirect that beat the webhook has nothing to report yet, and
+	// reporting a sale that may not exist is worse than missing one.
+	Conversion conversionView
+
 	// Found says whether the booking has landed yet. Stripe's redirect can
 	// beat its own webhook, so "we have your payment and the booking is
 	// being written" is a real state the page has to express honestly

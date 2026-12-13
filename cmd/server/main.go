@@ -23,16 +23,37 @@ import (
 	"github.com/srikrishna180/driving-schools/internal/auth"
 	"github.com/srikrishna180/driving-schools/internal/config"
 	"github.com/srikrishna180/driving-schools/internal/email"
+	"github.com/srikrishna180/driving-schools/internal/observe"
 	"github.com/srikrishna180/driving-schools/internal/payment"
 	"github.com/srikrishna180/driving-schools/internal/reminder"
 	"github.com/srikrishna180/driving-schools/internal/store"
 	"github.com/srikrishna180/driving-schools/internal/web"
 )
 
+// version names the running build in error reports, so a stack trace
+// can be read against the code that produced it. Set at build time with
+// -ldflags "-X main.version=$(git rev-parse --short HEAD)"; "dev" when
+// nobody did.
+var version = "dev"
+
 func main() {
-	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+	base := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
 		Level: slog.LevelInfo,
-	})))
+	})
+
+	// Error reporting wraps the log handler rather than being called at
+	// every failure site: the app already writes its failures with
+	// slog.Error, and a second call everyone has to remember is how
+	// reporting goes quietly stale. Without SENTRY_DSN this is a no-op
+	// and the logs are unchanged.
+	flushErrors, reporting := observe.Start(version)
+	defer flushErrors()
+
+	if reporting {
+		slog.SetDefault(slog.New(observe.SlogHandler{Handler: base}))
+	} else {
+		slog.SetDefault(slog.New(base))
+	}
 
 	dbPath := env("DATABASE_PATH", "./data/app.db")
 	addr := ":" + env("PORT", "8080")
@@ -76,12 +97,12 @@ func main() {
 
 	srv := &http.Server{
 		Addr: addr,
-		Handler: web.New(
+		Handler: observe.Middleware(web.New(
 			db, config.DriveAcademy, sessions, google, secret, appURL,
 			payment.New(os.Getenv("STRIPE_SECRET_KEY"), os.Getenv("STRIPE_WEBHOOK_SECRET")),
 			os.Getenv("STRIPE_PUBLISHABLE_KEY"),
 			mail,
-		).Routes(web.Static()),
+		).Routes(web.Static()), reporting),
 		// A client that opens a connection and says nothing must not hold a
 		// slot open indefinitely.
 		ReadHeaderTimeout: 5 * time.Second,

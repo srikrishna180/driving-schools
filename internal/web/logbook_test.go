@@ -47,6 +47,13 @@ func TestOnlyLessonsThatHappenedEarnLogbookHours(t *testing.T) {
 	lesson(t, s, "user2@user2.com", "lb-off", past+"T15:00", past+"T16:00", "cancelled")
 	lesson(t, s, "user2@user2.com", "lb-soon", future+"T10:00", future+"T11:00", "confirmed")
 
+	// The tracker is off until a learner asks for it, so ask.
+	turnOn := httptest.NewRequest("POST", "/my-bookings/logbook",
+		strings.NewReader("on=1"))
+	turnOn.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	turnOn.AddCookie(cookie)
+	h.ServeHTTP(httptest.NewRecorder(), turnOn)
+
 	req := httptest.NewRequest("GET", "/my-bookings", nil)
 	req.AddCookie(cookie)
 	rr := httptest.NewRecorder()
@@ -91,4 +98,78 @@ func extract(page, marker string, n int) string {
 		end = len(page)
 	}
 	return page[i:end]
+}
+
+// Off until asked for. The concession applies to somebody working
+// towards a licence; a refresher driver or somebody being assessed for
+// work is not subject to it, and nothing here can tell them apart. A
+// tracker counting hours against a rule you are not under is noise.
+func TestTheLogbookTrackerIsOffUntilTheLearnerAsksForIt(t *testing.T) {
+	s, h := testServer(t)
+	cookie := signIn(t, s, "user2@user2.com")
+
+	_, _, tz, _ := s.tenant()
+	past := domain.AddDays(domain.TodayIn(tz, s.now()), -30)
+	lesson(t, s, "user2@user2.com", "lb-quiet", past+"T10:00", past+"T11:00", "completed")
+
+	page := func() string {
+		r := httptest.NewRequest("GET", "/my-bookings", nil)
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Body.String()
+	}
+	toggle := func(on string) {
+		r := httptest.NewRequest("POST", "/my-bookings/logbook", strings.NewReader("on="+on))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.AddCookie(cookie)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code >= 400 {
+			t.Fatalf("toggling to %q failed: %d", on, w.Code)
+		}
+	}
+
+	first := page()
+	if strings.Contains(first, "Logbook hours") {
+		t.Error("the tracker appeared without being asked for")
+	}
+	if !strings.Contains(first, "Track my logbook hours") {
+		t.Error("there is no way to turn it on")
+	}
+
+	toggle("1")
+	if on := page(); !strings.Contains(on, "Logbook hours") {
+		t.Error("asking for the tracker did not produce it")
+	}
+
+	toggle("0")
+	if off := page(); strings.Contains(off, "Logbook hours") {
+		t.Error("the tracker could not be turned off again")
+	}
+}
+
+// One learner's choice is their own.
+func TestTheLogbookChoiceDoesNotLeakBetweenLearners(t *testing.T) {
+	s, h := testServer(t)
+	_, _, tz, _ := s.tenant()
+	past := domain.AddDays(domain.TodayIn(tz, s.now()), -30)
+
+	for _, who := range []string{"user1@user1.com", "user2@user2.com"} {
+		lesson(t, s, who, "lb-"+who, past+"T10:00", past+"T11:00", "completed")
+	}
+
+	one := signIn(t, s, "user1@user1.com")
+	r := httptest.NewRequest("POST", "/my-bookings/logbook", strings.NewReader("on=1"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.AddCookie(one)
+	h.ServeHTTP(httptest.NewRecorder(), r)
+
+	other := httptest.NewRequest("GET", "/my-bookings", nil)
+	other.AddCookie(signIn(t, s, "user2@user2.com"))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, other)
+	if strings.Contains(w.Body.String(), "Logbook hours") {
+		t.Error("one learner turning it on turned it on for another")
+	}
 }

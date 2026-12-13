@@ -1,8 +1,12 @@
 {{define "activity"}}
 <section class="stack">
   <h1 class="page-title">Activity</h1>
-  <p class="muted">Who changed what. This log is append-only — nothing here can be edited
-    or removed, which is what makes it worth keeping.</p>
+  {{/* "Append-only" is what this is; it is not what it is called in
+       front of somebody who did not write it. The property is worth
+       stating plainly, because it is the reason the page can be
+       trusted. */}}
+  <p class="muted">Who changed what. Entries are only ever added here — nothing can be
+    edited or deleted afterwards, by anyone, which is what makes this worth checking.</p>
 
   {{if not .Rows}}
     <p class="muted">Nothing recorded yet.</p>

@@ -182,7 +182,7 @@ func (s *Server) handleRescheduleSave(w http.ResponseWriter, r *http.Request) {
 	}
 	end := domain.AddMinutes(start, minutes)
 
-	err = booking.Reschedule(s.db, bookingID, start, end, false, s.now(), tz, s.cfg.CancellationTiers)
+	err = booking.Reschedule(s.db, bookingID, start, end, false, s.now(), tz, s.school().CancellationTiers)
 	if err != nil {
 		var ce *booking.CancelError
 		if errors.As(err, &ce) {

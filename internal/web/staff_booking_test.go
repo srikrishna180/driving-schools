@@ -135,13 +135,30 @@ func TestTheStaffScreenUsesTheSameAvailabilityAsThePublicOne(t *testing.T) {
 	stf := httptest.NewRecorder()
 	h.ServeHTTP(stf, staff)
 
-	for _, slot := range extractSlots(pub.Body.String()) {
-		if !strings.Contains(stf.Body.String(), slot) {
+	// Compare the two extracted lists, not an extracted time against the
+	// other page's raw markup: the pages spell the colon in a start stamp
+	// differently, so a literal search for "09:00" missed every time the
+	// public page was offering and the test blamed availability for a
+	// difference in URL encoding.
+	publicSlots := extractSlots(pub.Body.String())
+	staffSlots := extractSlots(stf.Body.String())
+
+	has := func(slots []string, want string) bool {
+		for _, s := range slots {
+			if s == want {
+				return true
+			}
+		}
+		return false
+	}
+
+	for _, slot := range publicSlots {
+		if !has(staffSlots, slot) {
 			t.Errorf("the public page offers %s and the staff screen does not", slot)
 		}
 	}
-	for _, slot := range extractSlots(stf.Body.String()) {
-		if !strings.Contains(pub.Body.String(), slot) {
+	for _, slot := range staffSlots {
+		if !has(publicSlots, slot) {
 			t.Errorf("the staff screen offers %s and the public page does not", slot)
 		}
 	}
@@ -149,6 +166,13 @@ func TestTheStaffScreenUsesTheSameAvailabilityAsThePublicOne(t *testing.T) {
 
 // extractSlots pulls the wall-clock start times out of rendered markup.
 func extractSlots(body string) []string {
+	// The two pages build their links differently: one writes the colon
+	// in the start stamp as "%3a", the other leaves it bare. That is a
+	// difference in markup, not in what is on offer, and comparing the
+	// two without folding it made this test claim the public page had no
+	// times at all while it was showing twelve.
+	body = strings.NewReplacer("%3a", ":", "%3A", ":").Replace(body)
+
 	var out []string
 	for _, part := range strings.Split(body, "T") {
 		if len(part) >= 5 && part[2] == ':' {

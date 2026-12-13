@@ -166,7 +166,7 @@ func (s *Server) handleAPITerms(w http.ResponseWriter, r *http.Request) {
 		WithinHours float64 `json:"withinHours"`
 		Fee         string  `json:"fee"`
 	}
-	tiers := append([]domain.FeeTier(nil), s.cfg.CancellationTiers...)
+	tiers := append([]domain.FeeTier(nil), s.school().CancellationTiers...)
 	for i := range tiers {
 		for j := i + 1; j < len(tiers); j++ {
 			if tiers[j].WithinHours > tiers[i].WithinHours {
@@ -179,7 +179,7 @@ func (s *Server) handleAPITerms(w http.ResponseWriter, r *http.Request) {
 		out = append(out, tier{t.WithinHours, domain.FormatFee(t.FeeType, t.FeeValue)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"noticeWindow": domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.cfg.CancellationTiers}),
+		"noticeWindow": domain.NoticeWindow(domain.CancellationPolicy{Tiers: s.school().CancellationTiers}),
 		"tiers":        out,
 	})
 }
@@ -589,7 +589,7 @@ func (s *Server) handleAPICheckout(w http.ResponseWriter, r *http.Request) {
 		})
 	if err != nil {
 		slog.Error("could not open a payment", "err", err)
-		apiFail(w, http.StatusBadGateway, "We couldn't start the payment. Please try again.")
+		apiFail(w, http.StatusBadGateway, paymentOpenFailed(err))
 		return
 	}
 
@@ -708,7 +708,7 @@ func (s *Server) handleAPIMyBookings(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _, tz, _ := s.tenant()
 
-	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.cfg.CancellationTiers)
+	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.school().CancellationTiers)
 	if err != nil {
 		apiFail(w, http.StatusInternalServerError, "Couldn't load your lessons.")
 		return
@@ -823,7 +823,7 @@ func (s *Server) handleAPICancelMine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out, err := booking.CancelAsClient(s.db, r.PathValue("id"), s.now(), tz, s.cfg.CancellationTiers)
+	out, err := booking.CancelAsClient(s.db, r.PathValue("id"), s.now(), tz, s.school().CancellationTiers)
 	if err != nil {
 		apiFail(w, http.StatusConflict, err.Error())
 		return
@@ -958,14 +958,18 @@ func (s *Server) handleAPIStaffAvailability(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, view)
 }
 
+// handleAPIStaffTeam lists the team for the phone app.
+//
+// The web team page is gone — staff are managed on Settings now, and
+// invitations with it — so this reads the same rows that page does.
+// Owner-only, like the settings screen it mirrors.
 func (s *Server) handleAPIStaffTeam(w http.ResponseWriter, r *http.Request) {
-	st := staffFrom(r)
-	view, err := s.buildTeamView(st, inviteView{})
+	view, err := s.buildSettings(r, "", "")
 	if err != nil {
 		apiFail(w, http.StatusInternalServerError, "Couldn't load the team.")
 		return
 	}
-	writeJSON(w, http.StatusOK, view)
+	writeJSON(w, http.StatusOK, map[string]any{"team": view.Team})
 }
 
 // handleAPIStaffAction completes, no-shows or cancels a booking.
@@ -990,14 +994,14 @@ func (s *Server) handleAPIStaffAction(w http.ResponseWriter, r *http.Request) {
 			                   WHERE id = ? AND tenant_id = ?`, bookingID, st.TenantID)
 			return e
 		case "no_show":
-			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(r.Context(), bookingID, out)
 			}
 			return e
 		case "cancel_school":
 			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz,
-				s.cfg.CancellationTiers)
+				s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(r.Context(), bookingID, out)
 			}
@@ -1033,6 +1037,6 @@ func (s *Server) staffAPIRoutes(mux *http.ServeMux) {
 	owner("/clients", s.handleAPIStaffClients)
 	owner("/clients/{id}", s.handleAPIStaffClientDetail)
 	owner("/activity", s.handleAPIStaffActivity)
-	owner("/settings", s.handleAPIStaffSettings)
 	owner("/team", s.handleAPIStaffTeam)
+	owner("/settings", s.handleAPIStaffSettings)
 }

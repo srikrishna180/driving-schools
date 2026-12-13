@@ -82,3 +82,59 @@ func (m *Manager) HasAccount(email string) bool {
 		strings.ToLower(strings.TrimSpace(email))).Scan(&id)
 	return err == nil
 }
+
+// HasPassword says whether this user has a password at all.
+//
+// A Google-only account has a user row and a google account row, but no
+// credential row — there is no current password to ask for, and offering
+// a change form would ask for one that never existed. Those people set a
+// password through the reset flow instead.
+func (m *Manager) HasPassword(userID string) bool {
+	var n int
+	// A credential row with no password in it is not a password. Rows
+	// like that exist, and reading one as "has a password" offered a
+	// change form that could only ever fail.
+	m.db.QueryRow(
+		`SELECT count(*) FROM account
+		  WHERE user_id = ? AND provider_id = 'credential'
+		    AND password IS NOT NULL AND password != ''`,
+		userID).Scan(&n)
+	return n > 0
+}
+
+// ErrWrongPassword is a current password that does not match.
+var ErrWrongPassword = errors.New("auth: current password is wrong")
+
+// ChangePassword replaces a password, checking the current one first.
+//
+// Knowing the session is not enough: a borrowed laptop should not be a
+// way to lock the owner out of their own account.
+func (m *Manager) ChangePassword(userID, current, next string, now time.Time) error {
+	var stored string
+	// COALESCE: a credential row can hold a NULL password, and scanning
+	// that into a string is an error, not a wrong password. It reached
+	// the user as "couldn't change your password just now".
+	err := m.db.QueryRow(
+		`SELECT COALESCE(password, '') FROM account
+		  WHERE user_id = ? AND provider_id = 'credential'`,
+		userID).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrWrongPassword
+	}
+	if err != nil {
+		return err
+	}
+	if !VerifyPassword(stored, current) {
+		return ErrWrongPassword
+	}
+
+	salt, err := newSalt()
+	if err != nil {
+		return err
+	}
+	_, err = m.db.Exec(
+		`UPDATE account SET password = ?, updated_at = ?
+		  WHERE user_id = ? AND provider_id = 'credential'`,
+		HashPassword(next, salt), now.UnixMilli(), userID)
+	return err
+}

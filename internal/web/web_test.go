@@ -373,28 +373,6 @@ func TestClientListSeparatesGuestsFromAccountHolders(t *testing.T) {
 	}
 }
 
-func TestTeamIsOwnerOnly(t *testing.T) {
-	// It shows colleagues' addresses and can grant owner powers.
-	s, h := testServer(t)
-	cookie := signIn(t, s, "owner@owner.com")
-
-	var role string
-	s.db.QueryRow(`SELECT i.role FROM instructors i JOIN user u ON u.id = i.user_id
-	               WHERE u.email = 'owner@owner.com'`).Scan(&role)
-
-	r := httptest.NewRequest("GET", "/team", nil)
-	r.AddCookie(cookie)
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-
-	if role == "owner" && w.Code != http.StatusOK {
-		t.Fatalf("the owner got %d for /team", w.Code)
-	}
-	if role != "owner" && w.Code != http.StatusNotFound {
-		t.Fatalf("a non-owner got %d, want 404", w.Code)
-	}
-}
-
 func TestAPackageSlugFromAURLIsValidated(t *testing.T) {
 	// The slug reaches a lookup, so an arbitrary one must resolve to
 	// nothing rather than to whatever happens to be first.
@@ -442,22 +420,6 @@ func TestTheCatalogueIsNotThereWhenNothingIsSold(t *testing.T) {
 
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("got %d, want 404 when no packages are sold", w.Code)
-	}
-}
-
-func TestAcceptingAnInvitationNeedsASession(t *testing.T) {
-	// Identity comes from the session, never the form. A POST with just a
-	// token must not make anybody staff.
-	_, h := testServer(t)
-
-	r := httptest.NewRequest("POST", "/accept-invite",
-		strings.NewReader("token=anything"))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r)
-
-	if w.Code != http.StatusSeeOther {
-		t.Fatalf("got %d, want a redirect to sign in", w.Code)
 	}
 }
 

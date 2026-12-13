@@ -35,11 +35,17 @@ type loginView struct {
 	// through it. Without a word on the page they land back on the form
 	// with no idea why.
 	StaffUsedGoogle bool
+	// PasswordReset confirms the reset actually took. Finishing the form
+	// redirected here with ?reset=1 and nothing read it, so somebody who
+	// had just set a new password landed on a bare login form with no
+	// sign it had worked — and no way to tell that from a failure.
+	PasswordReset bool
 }
 
 func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 	_, schoolName, _, _ := s.tenant()
 	removed := r.URL.Query().Get("removed") != ""
+	resetDone := r.URL.Query().Get("reset") != ""
 
 	// Somebody already signed in goes where they actually belong. Sending
 	// everyone to /dashboard put a removed instructor in a loop: the
@@ -65,6 +71,7 @@ func (s *Server) handleLoginForm(w http.ResponseWriter, r *http.Request) {
 		ReturnTo:        r.URL.Query().Get("returnTo"),
 		Google:          s.google != nil,
 		Removed:         removed,
+		PasswordReset:   resetDone,
 		StaffUsedGoogle: r.URL.Query().Get("staff") != "",
 	})
 }

@@ -101,6 +101,18 @@ func (s *Server) handleBookings(w http.ResponseWriter, r *http.Request) {
 		view.Message = "Booking taken. The learner has been emailed the details."
 	}
 
+	// Same reason, and it matters more here: a refund moves real money
+	// and the list looks identical afterwards, so without this the
+	// owner cannot tell a refund that worked from one that did not.
+	if v := r.URL.Query().Get("refunded"); v != "" {
+		if amount, err := strconv.ParseFloat(v, 64); err == nil && amount > 0 {
+			view.Message = "Refunded " + money(amount) +
+				" to the card. It usually reaches them in 5 to 10 days."
+		} else {
+			view.Message = "Refunded to the card."
+		}
+	}
+
 	// A search types into the list, so only the list is swapped. The URL is
 	// pushed so the result stays linkable and the back button works.
 	if hx.IsPartial(r) && hx.Target(r) == "booking-list" {
@@ -155,7 +167,7 @@ func (s *Server) applyBookingAction(ctx context.Context, st Staff, bookingID, in
 		err = s.completeBooking(st, bookingID)
 	case "no_show":
 		err = s.guard(st, bookingID, func() error {
-			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.MarkNoShow(s.db, bookingID, s.now(), tz, s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(ctx, bookingID, out)
 			}
@@ -163,7 +175,7 @@ func (s *Server) applyBookingAction(ctx context.Context, st Staff, bookingID, in
 		})
 	case "cancel_school":
 		err = s.guard(st, bookingID, func() error {
-			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st), "", s.now(), tz, s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(ctx, bookingID, out)
 			}
@@ -174,7 +186,7 @@ func (s *Server) applyBookingAction(ctx context.Context, st Staff, bookingID, in
 			// The ordinary school-cancellation path, with a reason, so the
 			// email says *why* rather than only that it happened.
 			out, e := booking.CancelAsSchool(s.db, bookingID, actorFor(st),
-				"we can't get to that address", s.now(), tz, s.cfg.CancellationTiers)
+				"we can't get to that address", s.now(), tz, s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(ctx, bookingID, out)
 			}
@@ -182,7 +194,7 @@ func (s *Server) applyBookingAction(ctx context.Context, st Staff, bookingID, in
 		})
 	case "cancel_client":
 		err = s.guard(st, bookingID, func() error {
-			out, e := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+			out, e := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.school().CancellationTiers)
 			if e == nil {
 				s.afterCancellation(ctx, bookingID, out)
 			}

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -109,13 +110,10 @@ func (s *Server) handleRefund(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Read the credit to reverse BEFORE calling Stripe, and only reverse it
-	// on the first refund: a second partial refund must not claw the credit
-	// back twice.
-	reverse := 0.0
-	if b.Credited > 0 && b.Refunded == 0 {
-		reverse = b.Credited
-	}
+	// Whether to reverse the credit is decided inside recordRefund's
+	// transaction, not here: this read happened before the Stripe call
+	// and two refunds submitted together would both see no prior one
+	// and both claw the credit back.
 
 	if _, err := s.stripe.CreateRefund(r.Context(), b.IntentID, amount); err != nil {
 		// Stripe refused, so nothing is written here. The alternative —
@@ -127,7 +125,7 @@ func (s *Server) handleRefund(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reason := strings.TrimSpace(r.FormValue("reason"))
-	_, err = recordRefund(s.db, b, st.ID, amount, reverse, reason)
+	_, err = recordRefund(s.db, b, st.ID, amount, reason)
 	if err != nil {
 		// The money has already left. Say so plainly rather than implying
 		// the refund failed — the owner needs to know the card was credited
@@ -144,7 +142,19 @@ func (s *Server) handleRefund(w http.ResponseWriter, r *http.Request) {
 		"booking.refund", money(amount)+" refunded to card"+reasonSuffix(reason),
 		"booking", b.ID, s.now())
 
-	http.Redirect(w, r, "/bookings?refunded=1", http.StatusSeeOther)
+	// The amount travels, because the list it lands on looks identical
+	// either way: the row keeps its price and only the button vanishes.
+	// Sending the owner back with no word at all after money has left
+	// the business is the one place in the app where silence is not an
+	// option — and ?refunded=1 was read by nothing, so that is exactly
+	// what happened.
+	back := "/bookings?refunded=" + strconv.FormatFloat(amount, 'f', 2, 64)
+	// Their search survives the round trip; losing it meant hunting for
+	// the row again to check the refund had landed.
+	if q := strings.TrimSpace(r.FormValue("q")); q != "" {
+		back += "&q=" + url.QueryEscape(q)
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 func reasonSuffix(reason string) string {
@@ -165,10 +175,26 @@ func reasonSuffix(reason string) string {
 // has: negative amount, type 'debit', non_cash, pointed at the booking it
 // came from, so the balance stays a plain SUM.
 func recordRefund(db *store.DB, b refundable, adminUserID string,
-	amount, reverse float64, reason string) (string, error) {
+	amount float64, reason string) (string, error) {
 
 	var reversedID string
 	err := db.Tx(func(tx *sql.Tx) error {
+		// Whether this is the first refund is read here, under the write
+		// lock, rather than carried in from before the Stripe call. Two
+		// partial refunds submitted together would otherwise both have
+		// seen none and both reversed the credit, taking it off the
+		// customer twice for one lesson.
+		var priorRefunds int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM refund_audit_log
+		                       WHERE booking_id = ?`, b.ID).Scan(&priorRefunds); err != nil {
+			return err
+		}
+
+		reverse := 0.0
+		if b.Credited > 0 && priorRefunds == 0 {
+			reverse = b.Credited
+		}
+
 		if reverse > 0 {
 			reversedID = domain.NewID()
 			if _, err := tx.Exec(`

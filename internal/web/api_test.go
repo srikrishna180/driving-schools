@@ -155,8 +155,8 @@ func TestThePublishedTermsComeFromTheFeeSchedule(t *testing.T) {
 	}
 	getJSON(t, h, "/api/v1/terms", &out)
 
-	if len(out.Tiers) != len(s.cfg.CancellationTiers) {
-		t.Fatalf("%d tiers published, %d configured", len(out.Tiers), len(s.cfg.CancellationTiers))
+	if len(out.Tiers) != len(s.school().CancellationTiers) {
+		t.Fatalf("%d tiers published, %d configured", len(out.Tiers), len(s.school().CancellationTiers))
 	}
 	// Widest window first, which is the order a customer meets them.
 	for i := 1; i < len(out.Tiers); i++ {

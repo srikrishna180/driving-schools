@@ -1,4 +1,5 @@
 {{define "my-bookings"}}
+{{template "conversion" .Conversion}}
 <section class="stack">
   {{if .Moved}}<div class="note note-good" role="status">Your lesson has been moved. The price and instructor are unchanged, and no fee applied.</div>{{end}}
   {{if .Message}}<div class="note note-good" role="status">{{.Message}}</div>{{end}}
@@ -15,7 +16,7 @@
     </a>
   </header>
 
-  {{if and (not .LogbookRule.Off) (gt .Logbook.TaughtHours 0.0)}}
+  {{if and .LogbookOn (and (not .LogbookRule.Off) (gt .Logbook.TaughtHours 0.0))}}
   {{/* Every school in Brisbane advertises the three-for-one rule. None
        of them tell a learner where they stand against it, so people
        count it on paper and either get it wrong or stop booking early
@@ -39,7 +40,24 @@
       {{else}}counts as {{.Logbook.LogbookHours}} logbook hours.{{end}}
       {{if gt .LogbookRule.TotalRequired 0.0}}You need {{.LogbookRule.TotalRequired}} in total.{{end}}
     </p>
+    <form method="post" action="/my-bookings/logbook" hx-post="/my-bookings/logbook">
+      <input type="hidden" name="on" value="0">
+      <button class="linkish" type="submit">Hide this</button>
+    </form>
   </div>
+  {{end}}
+
+  {{/* Offered, not imposed. The concession is for somebody working
+       towards a licence; a refresher driver or somebody being assessed
+       for work is not subject to it, and nothing here can tell them
+       apart — so it stays off until they ask. */}}
+  {{if and .LogbookOffered (not .LogbookOn)}}
+  <form method="post" action="/my-bookings/logbook" hx-post="/my-bookings/logbook"
+        class="logbook-offer">
+    <input type="hidden" name="on" value="1">
+    <button class="linkish" type="submit">Track my logbook hours</button>
+    <span class="muted">Lessons with us count triple towards your logbook.</span>
+  </form>
   {{end}}
 
   {{if gt .Credit 0.0}}
@@ -137,6 +155,8 @@
   </div>
 
   <div id="details">{{template "details-form" .}}</div>
+
+  {{template "password-card" .Password}}
 </section>
 {{end}}
 

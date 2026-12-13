@@ -34,6 +34,12 @@ type catalogueView struct {
 	Editing string
 	// Adding says which "new" form is open: "service" or "package".
 	Adding string
+
+	// A fixed price here stops being a discount if an hourly rate on
+	// the settings page overtakes it, and that page is not visible
+	// from this one.
+	PriceWarnings []config.PriceAnomaly
+	Unchargeable  []config.Unchargeable
 }
 
 func (s *Server) handleCatalogue(w http.ResponseWriter, r *http.Request) {
@@ -63,6 +69,8 @@ func (s *Server) renderCatalogue(w http.ResponseWriter, r *http.Request, view ca
 	view.Nav = "catalogue"
 	view.Services = services
 	view.Packages = packages
+	view.PriceWarnings = s.priceAnomalies(st.TenantID)
+	view.Unchargeable = s.unchargeable(st.TenantID)
 
 	s.renderApp(w, r, "catalogue", view, "catalogue")
 }

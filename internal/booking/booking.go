@@ -16,6 +16,16 @@ import (
 // ErrSlotUnavailable means somebody else took the slot first.
 var ErrSlotUnavailable = errors.New("that slot was just booked — please pick another time")
 
+// ErrCreditSpent is a booking trying to spend credit that is not there.
+//
+// The balance is read when the page is built and the debit is written
+// when the booking commits. Between those two moments the same credit
+// can be spent again — two tabs, a double-click, or two payment
+// intents opened before either completed. Both bookings used to
+// commit, the ledger went negative, and AvailableBalance clamps at
+// zero, so nothing anywhere showed that it had happened.
+var ErrCreditSpent = errors.New("that credit has already been used — please refresh and try again")
+
 // NewClient creates the customer as part of the same transaction as their
 // first booking, so a guest never ends up as a client row with no booking.
 type NewClient struct {
@@ -150,6 +160,32 @@ func CreateConfirmed(db *store.DB, p CreateParams) (Result, error) {
 		// Doing it earlier means a failed insert leaves someone's balance
 		// spent on nothing.
 		if p.CreditApplied > 0 {
+			// Checked here, inside the write lock, for the same reason
+			// the clash check is: whatever the caller read is already
+			// stale by the time we get here. A caller that validated the
+			// balance first is not enough, and neither is trusting the
+			// amount it passed — the webhook's figure comes from payment
+			// metadata written when the intent was opened, which may be
+			// several minutes and another booking ago.
+			//
+			// Summed raw rather than through AvailableBalance, which
+			// clamps negatives to zero: a ledger already overdrawn has to
+			// read as overdrawn here or this check waves it through.
+			var balance sql.NullFloat64
+			if err := tx.QueryRow(`
+				SELECT coalesce(sum(amount), 0) FROM account_credits
+				WHERE tenant_id = ? AND client_id = ?`,
+				p.TenantID, clientID,
+			).Scan(&balance); err != nil {
+				return fmt.Errorf("reading credit balance: %w", err)
+			}
+			// A cent of tolerance: both sides are money rounded to two
+			// places, and refusing a booking over a floating-point
+			// remainder would be its own bug.
+			if p.CreditApplied > balance.Float64+0.005 {
+				return ErrCreditSpent
+			}
+
 			note := p.CreditNote
 			if note == "" {
 				note = "Credit applied to booking " + bookingID

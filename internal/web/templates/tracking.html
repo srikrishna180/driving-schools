@@ -1,0 +1,88 @@
+{{/*
+  Third-party tags.
+
+  Nothing here is rendered until the visitor has said yes. The decision
+  is made on the server, so a refusal means the script tag was never in
+  the page — not that it loaded and was asked to behave. Many of the
+  people booking here are sixteen and seventeen, and "we loaded the
+  tracker but told it not to track" is not a thing you can tell a
+  parent.
+
+  Rendered from the page, never from an htmx fragment, so these load
+  once per full page load and not again on every swap.
+*/}}
+{{define "tracking-tags"}}
+{{if .Consented}}
+
+  {{if .Tracking.Ads}}
+  <script async src="https://www.googletagmanager.com/gtag/js?id={{.Tracking.AdsID}}"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', {{.Tracking.AdsID}});
+  </script>
+  {{end}}
+{{end}}
+{{end}}
+
+{{/*
+  The banner.
+
+  Shown only when there is something to consent to: a clone with no keys
+  asks nobody for anything, because there is nothing to permit.
+
+  A plain form post, so it works before any JavaScript — including
+  before the tools it is granting permission for.
+*/}}
+{{define "consent-banner"}}
+{{if and .Tracking.Any (not .ConsentAnswered)}}
+<div class="consent" role="region" aria-label="Cookies">
+  <p class="consent-text">
+    We'd like to use cookies to measure our advertising. Nothing is loaded
+    unless you say yes.
+    <a class="consent-link" href="/privacy">How we handle your data</a>
+  </p>
+  <form method="post" action="/consent" class="consent-actions">
+    <input type="hidden" name="from" value="{{.Path}}">
+    <button class="btn btn-quiet" type="submit" name="answer" value="no">No thanks</button>
+    <button class="btn" type="submit" name="answer" value="yes">Allow</button>
+  </form>
+</div>
+{{end}}
+{{end}}
+
+{{/*
+  A conversion.
+
+  Rendered on the page that only exists once the thing has happened, so
+  it cannot fire on a retry or a back button into the form. Nothing is
+  emitted unless the visitor consented and the deployment has the keys
+  — an un-consented conversion is still tracking.
+
+  The value is the money, not a stand-in. An Ads account optimising
+  against a made-up number optimises for the wrong bookings.
+*/}}
+{{define "conversion"}}
+{{if .Consented}}
+<script>
+  (function () {
+    var value = {{.Value}};
+    var ref   = {{.Ref}};
+
+    {{if .Label}}
+    if (window.gtag) {
+      gtag('event', 'conversion', {
+        send_to: {{.SendTo}},
+        value: value,
+        currency: 'AUD',
+        {{/* Google de-duplicates on this, so a refresh of the page is
+             not a second sale. */}}
+        transaction_id: ref
+      });
+    }
+    {{end}}
+  })();
+</script>
+{{end}}
+{{end}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -20,6 +21,8 @@ type Customer struct {
 	TenantID string
 	Phone    string
 	Address  string
+	// ShowLogbook is this learner's own choice, off until they make it.
+	ShowLogbook bool
 }
 
 const customerKey ctxKey = 1
@@ -74,11 +77,12 @@ func (s *Server) customerFor(user auth.User) (Customer, error) {
 	c.TenantID = tenantID
 
 	var phone, address sql.NullString
+	var showLogbook int
 	err = s.db.QueryRow(`
-		SELECT id, coalesce(phone, ''), coalesce(address, '')
+		SELECT id, coalesce(phone, ''), coalesce(address, ''), show_logbook
 		FROM clients WHERE tenant_id = ? AND user_id = ?`,
 		tenantID, user.ID,
-	).Scan(&c.ClientID, &phone, &address)
+	).Scan(&c.ClientID, &phone, &address, &showLogbook)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		c.ClientID = domain.NewID()
@@ -93,6 +97,7 @@ func (s *Server) customerFor(user auth.User) (Customer, error) {
 	}
 
 	c.Phone, c.Address = phone.String, address.String
+	c.ShowLogbook = showLogbook == 1
 	return c, nil
 }
 
@@ -119,6 +124,11 @@ type accountView struct {
 	Credit   float64
 	Policy   string
 
+	// The same card staff get on Settings. Changing your own password
+	// is identical whoever you are, so there is nothing role-specific
+	// here worth a second implementation.
+	Password passwordCard
+
 	NeedsAddress bool
 	Message      string
 	Error        string
@@ -128,6 +138,15 @@ type accountView struct {
 
 	// Where this learner stands against the logbook concession. Zero
 	// Multiplier on the rule means the panel never renders.
+	// Conversion is set only on the hop straight after a booking was
+	// made with credit; empty on every other visit to this page.
+	Conversion conversionView
+
+	// LogbookOffered is whether this deployment has a concession at
+	// all; LogbookOn is whether this learner wants to see it.
+	LogbookOffered bool
+	LogbookOn      bool
+
 	Logbook     domain.LogbookProgress
 	LogbookRule domain.LogbookRule
 }
@@ -139,6 +158,14 @@ func (s *Server) handleMyBookings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view.Moved = r.URL.Query().Get("moved") == "1"
+
+	// Set only by the redirect that follows a booking paid with
+	// credit, so it fires once and cannot be reached by reloading the
+	// list.
+	if id := r.URL.Query().Get("booked"); id != "" {
+		view.Conversion = s.conversion(r, "booking_made",
+			s.tracking.AdsBookingLabel, id, 0)
+	}
 	s.renderApp(w, r, "my-bookings", view, "bookings")
 }
 
@@ -201,11 +228,12 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 		// Always: the instructor drives to the learner, so there is no
 		// version of this school that does not need an address.
 		NeedsAddress: true,
+		Password:     s.passwordCardFor(c.User.ID, c.User.Email),
 	}
 
 	view.Credit, _ = booking.AvailableBalance(s.db, c.TenantID, c.ClientID)
 
-	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.cfg.CancellationTiers)
+	policy, _, err := booking.LoadPolicy(s.db, c.TenantID, s.school().CancellationTiers)
 	if err == nil {
 		view.Policy = domain.DescribePolicy(policy)
 	}
@@ -248,8 +276,16 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 		return view, err
 	}
 
-	view.LogbookRule = s.cfg.Logbook
-	view.Logbook = domain.Logbook(s.cfg.Logbook, taughtMinutes)
+	// Shown only to a learner who asked for it. The concession applies
+	// to somebody working towards a licence; a refresher driver or
+	// somebody being assessed for work is not subject to it, and there
+	// is no way to tell them apart from here — so they choose.
+	if c.ShowLogbook {
+		view.LogbookRule = s.cfg.Logbook
+		view.Logbook = domain.Logbook(s.cfg.Logbook, taughtMinutes)
+	}
+	view.LogbookOffered = !s.cfg.Logbook.Off()
+	view.LogbookOn = c.ShowLogbook
 	return view, nil
 }
 
@@ -276,7 +312,7 @@ func (s *Server) handleCancelOwnBooking(w http.ResponseWriter, r *http.Request) 
 
 	view, _ := s.buildAccountView(r, "bookings")
 
-	out, err := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.cfg.CancellationTiers)
+	out, err := booking.CancelAsClient(s.db, bookingID, s.now(), tz, s.school().CancellationTiers)
 	if err != nil {
 		view.Error = err.Error()
 		renderNamed(w, r, "my-bookings", view, http.StatusConflict)
@@ -332,4 +368,23 @@ func feeNote(fee float64) string {
 		return " — no fee"
 	}
 	return " — " + money(fee) + " fee"
+}
+
+// handleLogbookToggle turns the logbook tracker on or off for this
+// learner.
+//
+// Their own row and nothing else: the client comes from the session, so
+// there is no id in the form to tamper with.
+func (s *Server) handleLogbookToggle(w http.ResponseWriter, r *http.Request) {
+	c := customerFrom(r)
+	on := 0
+	if r.FormValue("on") == "1" {
+		on = 1
+	}
+	if _, err := s.db.Exec(
+		`UPDATE clients SET show_logbook = ? WHERE id = ? AND tenant_id = ?`,
+		on, c.ClientID, c.TenantID); err != nil {
+		slog.Error("could not save a logbook preference", "err", err)
+	}
+	hx.SeeOther(w, r, "/my-bookings")
 }

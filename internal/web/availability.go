@@ -282,7 +282,7 @@ func (s *Server) handleAvailabilitySave(w http.ResponseWriter, r *http.Request) 
 			until = in.Date
 		}
 		res, err := booking.CancelForLeave(s.db, target, in.Date, until,
-			actorFor(st), s.now(), tz, s.cfg.CancellationTiers)
+			actorFor(st), s.now(), tz, s.school().CancellationTiers)
 		if err != nil {
 			view.Error = "Couldn't cancel those bookings."
 			break
