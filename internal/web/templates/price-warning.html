@@ -1,0 +1,22 @@
+{{/*
+  The two screens that set prices cannot see each other, so this says
+  what they add up to. Named and specific: "check your pricing" would
+  send the owner hunting, which is the thing this exists to prevent.
+*/}}
+{{define "price-warning"}}
+{{if .}}
+<div class="note note-warn" role="status">
+  <strong>A longer lesson is cheaper than a shorter one.</strong>
+  {{range .}}
+  <p class="mt-1">
+    With {{.Instructor}}, a <strong>{{.Shorter}}</strong> costs {{money .ShorterPrice}}
+    but a <strong>{{.Longer}}</strong> costs {{money .LongerPrice}} — so a learner
+    buys more driving for less.
+  </p>
+  {{end}}
+  <p class="mt-1">Fixed prices are set on <a class="link" href="/catalogue">Shop</a>;
+    everything else follows the hourly rate on <a class="link" href="/settings">Settings</a>.
+    Changing either one fixes this.</p>
+</div>
+{{end}}
+{{end}}

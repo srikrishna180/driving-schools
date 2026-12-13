@@ -3,6 +3,7 @@ package web
 import (
 	"database/sql"
 	"errors"
+	"github.com/srikrishna180/driving-schools/internal/config"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -67,6 +68,10 @@ type settingsView struct {
 	// card is the one part of the page a non-owner sees.
 	Password passwordCard
 
+	// Raising a rate here can make a fixed price on the shop page stop
+	// being a discount, and the owner cannot see that page from this one.
+	PriceWarnings []config.PriceAnomaly
+
 	Message string
 	Error   string
 
@@ -99,14 +104,15 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 	}
 
 	v := settingsView{
-		Title:      "Settings",
-		SchoolName: schoolName,
-		Staff:      st,
-		Nav:        "settings",
-		Timezone:   tz,
-		Message:    message,
-		Error:      errMsg,
-		Password:   s.passwordCardFor(st.ID, st.Email),
+		Title:         "Settings",
+		SchoolName:    schoolName,
+		Staff:         st,
+		Nav:           "settings",
+		Timezone:      tz,
+		Message:       message,
+		Error:         errMsg,
+		Password:      s.passwordCardFor(st.ID, st.Email),
+		PriceWarnings: s.priceAnomalies(st.TenantID),
 	}
 
 	// An instructor reaches this page for one thing: their own
