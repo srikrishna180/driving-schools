@@ -3,66 +3,214 @@
   <header class="stack-sm">
     <h1 class="page-title">How it's going</h1>
     <p class="muted">{{.MonthLabel}} so far, next to the same point in {{.PrevLabel}}.
-      Counted from your own bookings, so lessons taken over the phone are in here too.</p>
+      Worked out from your own bookings, so lessons taken over the phone count too.</p>
   </header>
 
-  {{/* Four numbers, not forty. Each one is here because it changes a
-       decision; anything that only satisfies curiosity was left out,
-       which is the whole reason this page exists instead of a link to
-       the analytics tool. */}}
+  {{/* The four that change a decision. Everything further down the
+       page explains one of them; nothing on this row needs reading
+       twice. */}}
   <div class="kpis">
-    {{template "kpi" dict
-      "Label" "Lessons taught"
-      "Value" (num .Taught.Now)
-      "C" .Taught
+    {{template "kpi" dict "Label" "Lessons taught" "Value" (num .Taught.Now) "C" .Taught
       "Note" "Lessons that actually happened. Ones still to come aren't counted."}}
-
-    {{template "kpi" dict
-      "Label" "Charged for them"
-      "Value" (money .Money.Now)
-      "C" .Money
-      "Note" "What those lessons were priced at. A lesson paid with credit took no new money this month."}}
-
-    {{template "kpi" dict
-      "Label" "New learners"
-      "Value" (num .NewPeople.Now)
-      "C" .NewPeople
-      "Note" "First-time bookers. This is the one that says whether advertising is working."}}
-
-    {{template "kpi" dict
-      "Label" "Booked ahead"
-      "Value" (num .BookedAhead)
-      "Note" "Lessons in the diary from today on — the only figure here about what's coming."}}
+    {{template "kpi" dict "Label" "Charged for them" "Value" (money .Money.Now) "C" .Money
+      "Note" "What those lessons were priced at. One paid with credit took no new money this month."}}
+    {{template "kpi" dict "Label" "New learners" "Value" (num .NewPeople.Now) "C" .NewPeople
+      "Note" "First-time bookers — whether advertising and word of mouth are working."}}
+    {{template "kpi" dict "Label" "Booked ahead" "Value" (num .BookedAhead)
+      "Note" "Lessons in the diary from today on. The only figure here about what's coming."}}
   </div>
 
+  {{/* ---- The year ---- */}}
+  {{if .Months}}
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">The last twelve months</span>
+      <span class="muted ml-auto text-[12.5px]">lessons taught</span>
+    </div>
+    <div class="card-body">
+      <p class="hint mb-3">Month against month only says whether this month is up.
+        This says whether the business is growing — and shows the shape of your year,
+        so a quiet December reads as Christmas rather than something going wrong.</p>
+      {{template "trend" .Months}}
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---- Capacity: the hire-or-advertise question ---- */}}
+  {{if .Capacity.Known}}
+  <div class="card">
+    <div class="card-head"><span class="card-title">How full the diary is</span></div>
+    <div class="card-body stack-sm">
+      <div class="util-head">
+        <span class="util-figure">{{pct1 .Capacity.Utilisation}}%</span>
+        <span class="muted">{{hours1 .Capacity.TaughtHours}} of
+          {{hours1 .Capacity.AvailableHours}} working hours sold this month</span>
+      </div>
+      {{template "bar" .Capacity.Utilisation}}
+      <p class="hint">
+        {{/* The whole point of the figure: lessons taught alone cannot
+             tell a full school from a quiet one. */}}
+        {{if gt .Capacity.Utilisation 85.0}}
+          Close to full. More advertising has nowhere to put the work —
+          this is the point at which another instructor pays for themselves.
+        {{else if gt .Capacity.Utilisation 60.0}}
+          Healthy. Room to take more work without turning anyone away.
+        {{else}}
+          The hours are there and aren't being bought. That's a demand problem,
+          not a staffing one — advertising, or fewer open hours.
+        {{end}}
+      </p>
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---- Do they come back ---- */}}
+  <div class="card">
+    <div class="card-head"><span class="card-title">Do they come back</span></div>
+    <div class="card-body stack-sm">
+      <p class="text-[15px]">
+        {{if gt .Retention.FirstTimers 0}}
+          <strong>{{.Retention.CameBack}}</strong> of
+          <strong>{{.Retention.FirstTimers}}</strong> first-timers this month
+          booked a second lesson — {{pct1 .Retention.ReturnRate}}%.
+        {{else}}
+          No first-time learners this month.
+        {{end}}
+      </p>
+      <div class="pairs">
+        <div><span class="pair-k">Lessons per learner</span>
+          <span class="pair-v">{{hours1 .Retention.AverageLessons}}</span></div>
+        <div><span class="pair-k">Active (90 days)</span>
+          <span class="pair-v">{{.Retention.Active}}</span></div>
+        <div><span class="pair-k">Gone quiet</span>
+          <span class="pair-v">{{.Retention.GoneQuiet}}</span></div>
+      </div>
+      <p class="hint">A learner needs twenty-odd lessons to get a licence, so one who
+        doesn't come back after the first hasn't cost you a booking — it's the whole
+        course. No amount of advertising fixes a low number here.
+        {{if gt .Retention.GoneQuiet 0}}
+          The {{.Retention.GoneQuiet}} who've gone quiet had lessons before, nothing in
+          two months and nothing booked. That list is worth a phone call.
+        {{end}}
+      </p>
+    </div>
+  </div>
+
+  {{/* ---- Cancellations ---- */}}
   <div class="card">
     <div class="card-head"><span class="card-title">Cancellations</span></div>
     <div class="card-body stack-sm">
       <p class="text-[15px]">
-        <strong>{{.Cancelled}}</strong> cancelled{{if gt .NoShows 0}} and
-        <strong>{{.NoShows}}</strong> didn't turn up{{end}} this month.
+        <strong>{{.Cancelled}}</strong> cancelled{{if gt .NoShows 0}}, and
+        <strong>{{.NoShows}}</strong> didn't turn up{{end}}.
         {{if gt .CancelRate 0.0}}That's {{pct1 .CancelRate}}% of everything booked.{{end}}
       </p>
-      {{if gt .CreditedOut 0.0}}
-      <p class="muted">{{money .CreditedOut}} went back to learners as account credit.
-        They'll spend it on a future lesson, so it isn't lost — but it is money you
-        can't count twice.</p>
+      {{if or (gt .Cancels.ByCustomer 0) (gt .Cancels.BySchool 0)}}
+      <div class="pairs">
+        <div><span class="pair-k">Learner called off</span>
+          <span class="pair-v">{{.Cancels.ByCustomer}}</span></div>
+        <div><span class="pair-k">You called off</span>
+          <span class="pair-v">{{.Cancels.BySchool}}</span></div>
+        <div><span class="pair-k">Average notice</span>
+          <span class="pair-v">{{hours1 .Cancels.AverageNotice}} h</span></div>
+        {{if gt .Cancels.LateNotice 0}}
+        <div><span class="pair-k">Inside the notice window</span>
+          <span class="pair-v">{{.Cancels.LateNotice}}</span></div>
+        {{end}}
+        <div><span class="pair-k">Fees charged</span>
+          <span class="pair-v">{{money .Cancels.FeesCharged}}</span></div>
+        <div><span class="pair-k">Given back</span>
+          <span class="pair-v">{{money .Cancels.Credited}}</span></div>
+      </div>
       {{end}}
-      <p class="hint">A rate climbing past a fifth usually means the notice window is
-        too generous or reminders aren't landing. You set both on
-        <a class="link" href="/settings">Settings</a>.</p>
+      <p class="hint">
+        {{/* Split because the two have opposite fixes. */}}
+        {{if gt .Cancels.BySchool .Cancels.ByCustomer}}
+          Most of these were yours, not theirs. That's an operational problem —
+          and every one refunded the card, because the learner did nothing wrong.
+        {{else}}
+          A rate climbing past a fifth usually means the notice window is too
+          generous, or reminders aren't landing. Both are on
+          <a class="link" href="/settings">Settings</a>.
+        {{end}}
+      </p>
     </div>
   </div>
 
+  {{/* ---- Money that isn't yours yet ---- */}}
+  {{if or (gt .Owed.CreditOutstanding 0.0) (gt .Owed.UnpaidBalances 0.0)}}
+  <div class="card">
+    <div class="card-head"><span class="card-title">Money still owed, both ways</span></div>
+    <div class="card-body stack-sm">
+      <div class="pairs">
+        {{if gt .Owed.CreditOutstanding 0.0}}
+        <div><span class="pair-k">Credit learners hold</span>
+          <span class="pair-v">{{money .Owed.CreditOutstanding}}</span></div>
+        {{end}}
+        {{if gt .Owed.UnpaidBalances 0.0}}
+        <div><span class="pair-k">Unpaid balances ({{.Owed.UnpaidCount}})</span>
+          <span class="pair-v">{{money .Owed.UnpaidBalances}}</span></div>
+        {{end}}
+      </div>
+      <p class="hint">Credit has already been paid for and still has to be taught —
+        it's in the bank but it isn't profit. Unpaid balances are the other way round:
+        work done and not yet settled.</p>
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---- Per instructor ---- */}}
   {{if .Instructors}}
   <div class="card">
     <div class="card-head"><span class="card-title">By instructor, {{.MonthLabel}}</span></div>
     <div class="rows">
       {{range .Instructors}}
+      <div class="ins-row">
+        <div class="ins-top">
+          <span class="grow font-medium">{{.Name}}</span>
+          <span class="muted tabular">{{.Lessons}} {{plural .Lessons "lesson" "lessons"}}</span>
+          <span class="tabular font-semibold">{{money .Money}}</span>
+        </div>
+        {{if .Known}}
+        <div class="ins-util">
+          {{template "bar" .Utilisation}}
+          <span class="muted shrink-0 text-[12px] tabular">{{pct1 .Utilisation}}% full
+            · {{hours1 .TaughtHours}}/{{hours1 .AvailableHours}} h</span>
+        </div>
+        {{else}}
+        <span class="hint">No working week set, so there's nothing to measure against.</span>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---- When people want lessons ---- */}}
+  {{if .Demand}}
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">When people want lessons</span>
+      <span class="muted ml-auto text-[12.5px]">last 12 weeks</span>
+    </div>
+    <div class="card-body">
+      <p class="hint mb-3">Where the demand actually is. If one afternoon is solid
+        while a morning sits empty, the fix is a different working week, not another
+        instructor.</p>
+      {{template "demand" .Demand}}
+    </div>
+  </div>
+  {{end}}
+
+  {{/* ---- Lesson length ---- */}}
+  {{if .Lengths}}
+  <div class="card">
+    <div class="card-head"><span class="card-title">Lesson length, {{.MonthLabel}}</span></div>
+    <div class="rows">
+      {{range .Lengths}}
       <div class="row">
-        <span class="grow font-medium">{{.Name}}</span>
+        <span class="grow font-medium">{{.Minutes}} minutes</span>
         <span class="muted tabular">{{.Lessons}} {{plural .Lessons "lesson" "lessons"}}</span>
-        <span class="muted tabular">{{hours1 .Hours}} h</span>
         <span class="tabular font-semibold">{{money .Money}}</span>
       </div>
       {{end}}
@@ -73,9 +221,9 @@
 {{end}}
 
 {{/*
-  One figure. The comparison is part of it, never optional: eighteen
-  lessons is good or bad only against what came before, and a bare
-  count sent the owner back to guessing.
+  One figure, with last month beside it. The comparison is never
+  optional: eighteen lessons is good or bad only against what came
+  before.
 */}}
 {{define "kpi"}}
 <div class="card kpi">
@@ -94,3 +242,42 @@
   <span class="kpi-note">{{.Note}}</span>
 </div>
 {{end}}
+
+{{/*
+  The trend, as plain bars. No charting library: twelve numbers do not
+  justify shipping one, and this renders on the server with everything
+  else, so there is no flash of an empty box while a script loads.
+*/}}
+{{define "trend"}}
+<div class="trend">
+  {{$max := maxLessons .}}
+  {{range .}}
+  <div class="trend-col" title="{{.Label}} {{.Year}}: {{.Lessons}} {{plural .Lessons "lesson" "lessons"}}, {{money .Money}}">
+    <span class="trend-n">{{.Lessons}}</span>
+    <div class="trend-track">
+      <div class="trend-bar{{if .Partial}} is-partial{{end}}"
+           style="height: {{barPct .Lessons $max}}%"></div>
+    </div>
+    <span class="trend-m">{{.Label}}</span>
+  </div>
+  {{end}}
+</div>
+{{/* Hatched, not just short: this month is incomplete, and a reader
+     who misses that sees a cliff at the right-hand edge every time. */}}
+<p class="hint mt-2">The last bar is this month so far, still filling up.</p>
+{{end}}
+
+{{define "demand"}}
+<div class="demand">
+  {{$max := maxDemand .}}
+  {{range .}}
+  <div class="demand-cell" title="{{.Weekday}} {{.Hour}}:00 — {{.Lessons}} {{plural .Lessons "lesson" "lessons"}}">
+    <span class="demand-when">{{.Weekday}} {{.Hour}}:00</span>
+    <div class="demand-track"><div class="demand-bar" style="width: {{barPct .Lessons $max}}%"></div></div>
+    <span class="demand-n tabular">{{.Lessons}}</span>
+  </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "bar"}}<div class="meter"><div class="meter-fill" style="width: {{capPct .}}%"></div></div>{{end}}

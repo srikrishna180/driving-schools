@@ -17,11 +17,11 @@ type insightsView struct {
 
 // handleInsights is the owner's answer to "how is the business going".
 //
-// It exists because the analytics tool did not work as one. Sent to
-// PostHog, the owner of a four-instructor school found a product built
-// for analysts: everything was there and nothing said which numbers
-// mattered. This page is the opposite trade — a handful of figures,
-// each with a sentence saying what it means and what to do about it.
+// It exists because a product analytics tool did not work as one. The
+// owner of a four-instructor school opened it and found something
+// built for analysts: everything was there, and nothing said which
+// numbers mattered. This page is the opposite trade — figures chosen
+// because they change a decision, each saying what it means.
 //
 // Owner-only, like the settings page: it names what every instructor
 // earns the school, which is not an instructor's business.

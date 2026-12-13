@@ -25,11 +25,6 @@ const consentMaxAge = 182 * 24 * time.Hour
 // analytics account must not ship a script tag that 404s, and must not
 // show a consent banner asking permission for tools that are not there.
 type Tracking struct {
-	// PostHogKey and PostHogHost: product analytics. Host is the
-	// region's ingestion domain — the EU and US clouds are different
-	// addresses and sending to the wrong one silently drops events.
-	PostHogKey  string
-	PostHogHost string
 
 	// AdsID is the Google Ads account tag, "AW-123456789". Labels name
 	// the individual conversions inside it.
@@ -47,22 +42,13 @@ type Tracking struct {
 // needs a deliberate restart.
 func LoadTracking() Tracking {
 	t := Tracking{
-		PostHogKey:      strings.TrimSpace(os.Getenv("POSTHOG_KEY")),
-		PostHogHost:     strings.TrimSpace(os.Getenv("POSTHOG_HOST")),
 		AdsID:           strings.TrimSpace(os.Getenv("GOOGLE_ADS_ID")),
 		AdsBookingLabel: strings.TrimSpace(os.Getenv("GOOGLE_ADS_BOOKING_LABEL")),
 		AdsPaidLabel:    strings.TrimSpace(os.Getenv("GOOGLE_ADS_PAID_LABEL")),
 		AdsStartedLabel: strings.TrimSpace(os.Getenv("GOOGLE_ADS_STARTED_LABEL")),
 	}
-	// A key without a host is a misconfiguration, not a region choice.
-	if t.PostHogKey != "" && t.PostHogHost == "" {
-		t.PostHogHost = "https://us.i.posthog.com"
-	}
 	return t
 }
-
-// Analytics reports whether there is any product analytics to load.
-func (t Tracking) Analytics() bool { return t.PostHogKey != "" }
 
 // Ads reports whether there is an advertising tag to load.
 func (t Tracking) Ads() bool { return t.AdsID != "" }
@@ -71,7 +57,7 @@ func (t Tracking) Ads() bool { return t.AdsID != "" }
 //
 // This is what decides whether the banner appears. A deployment with no
 // keys asks nobody for anything, because there is nothing to permit.
-func (t Tracking) Any() bool { return t.Analytics() || t.Ads() }
+func (t Tracking) Any() bool { return t.Ads() }
 
 // consentGiven reports whether this visitor has said yes.
 //
@@ -130,7 +116,8 @@ func (s *Server) handleConsent(w http.ResponseWriter, r *http.Request) {
 // cannot fire from a form being re-submitted or a back button.
 type conversionView struct {
 	Consented bool
-	// Event is the PostHog event name.
+	// Event names what happened. Kept even though only Google
+	// receives it now, so a future tool has something to read.
 	Event string
 	// Value is the money involved, in dollars. Zero where there is
 	// none — a booking paid entirely with credit took no new money.
@@ -146,10 +133,9 @@ type conversionView struct {
 
 // conversion builds the view for one event.
 //
-// label is the deployment's Ads label for this kind of conversion; when
-// it is empty the event still reaches PostHog and nothing reaches
-// Google, which is the right behaviour for a funnel step somebody chose
-// not to bid on.
+// label is the deployment's Ads label for this kind of conversion. An
+// event with no label reports nowhere, which is the right behaviour
+// for a funnel step nobody chose to bid on.
 func (s *Server) conversion(r *http.Request, event, label, ref string, value float64) conversionView {
 	v := conversionView{
 		Consented: consentGiven(r),

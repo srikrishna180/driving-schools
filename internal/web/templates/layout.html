@@ -114,7 +114,7 @@
   {{if .NoIndex}}<meta name="robots" content="noindex">
   {{else}}<link rel="canonical" href="{{.Site.AppURL}}{{.Site.Path}}">{{end}}
   {{/* The booking flow runs in this shell, so without these the
-       conversions on it had no posthog to call and did nothing. */}}
+       conversions on it had no tag to call and did nothing. */}}
   {{template "tracking-tags" .Site}}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

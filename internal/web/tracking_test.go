@@ -11,8 +11,6 @@ import (
 // configured deployment would have.
 func withKeys(s *Server) {
 	s.tracking = Tracking{
-		PostHogKey:      "phc_test",
-		PostHogHost:     "https://eu.i.posthog.com",
 		AdsID:           "AW-12345",
 		AdsPaidLabel:    "paidLabel",
 		AdsBookingLabel: "bookingLabel",
@@ -41,7 +39,7 @@ func TestNoTrackerLoadsBeforeConsent(t *testing.T) {
 
 	page := get(t, h, "/").Body.String()
 
-	for _, tag := range []string{"posthog", "googletagmanager", "gtag"} {
+	for _, tag := range []string{"googletagmanager", "gtag"} {
 		if strings.Contains(page, tag) {
 			t.Errorf("%q was in the page before anybody consented", tag)
 		}
@@ -58,9 +56,6 @@ func TestTrackersLoadOnceConsentIsGiven(t *testing.T) {
 	yes := &http.Cookie{Name: consentCookie, Value: "yes"}
 	page := get(t, h, "/", yes).Body.String()
 
-	if !strings.Contains(page, "phc_test") {
-		t.Error("analytics did not load for somebody who agreed")
-	}
 	if !strings.Contains(page, "AW-12345") {
 		t.Error("the ads tag did not load for somebody who agreed")
 	}
@@ -78,7 +73,7 @@ func TestDecliningIsRememberedAndLoadsNothing(t *testing.T) {
 	no := &http.Cookie{Name: consentCookie, Value: "no"}
 	page := get(t, h, "/", no).Body.String()
 
-	for _, tag := range []string{"posthog", "googletagmanager"} {
+	for _, tag := range []string{"googletagmanager"} {
 		if strings.Contains(page, tag) {
 			t.Errorf("%q loaded for somebody who declined", tag)
 		}
@@ -96,7 +91,7 @@ func TestOnlyAnExplicitYesCounts(t *testing.T) {
 
 	for _, value := range []string{"", "true", "1", "YES", "maybe", "nope"} {
 		page := get(t, h, "/", &http.Cookie{Name: consentCookie, Value: value}).Body.String()
-		if strings.Contains(page, "phc_test") {
+		if strings.Contains(page, "AW-12345") {
 			t.Errorf("a cookie of %q was treated as consent", value)
 		}
 	}

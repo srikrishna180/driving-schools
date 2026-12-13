@@ -37,6 +37,18 @@ type Insights struct {
 
 	// Per instructor, this month, busiest first.
 	Instructors []InstructorMonth
+
+	// The twelve months behind this one, oldest first.
+	Months []MonthPoint
+
+	Retention Retention
+	Cancels   CancelDetail
+	Owed      Owed
+	Demand    []DemandSlot
+	Lengths   []LengthMix
+
+	// The school as a whole.
+	Capacity Capacity
 }
 
 // Comparison is a number against the same number last month.
@@ -69,10 +81,12 @@ func (c Comparison) Down() bool { return c.Now < c.Prev }
 func (c Comparison) Comparable() bool { return c.Prev > 0 }
 
 type InstructorMonth struct {
+	ID      string
 	Name    string
 	Lessons int
 	Hours   float64
 	Money   float64
+	Capacity
 }
 
 // MonthTo returns the insights for the calendar month containing today.
@@ -154,8 +168,52 @@ func MonthTo(db *store.DB, tenantID, today string) (Insights, error) {
 		  AND ac.created_at >= ? AND ac.created_at < ?`,
 		tenantID, start, next).Scan(&in.CreditedOut)
 
-	in.Instructors, err = byInstructor(db, tenantID, start, next)
+	if in.Instructors, err = byInstructor(db, tenantID, start, next); err != nil {
+		return in, err
+	}
+
+	// Capacity runs to today, not to the end of the month: dividing
+	// this month's lessons by a whole month of open hours would show
+	// every school as half empty on the 15th.
+	upto := addDaysStr(today, 1)
+	for i := range in.Instructors {
+		h, err := capacityFor(db, tenantID, in.Instructors[i].ID, start, upto)
+		if err != nil {
+			return in, err
+		}
+		in.Instructors[i].AvailableHours = h
+		in.Instructors[i].TaughtHours = in.Instructors[i].Hours
+		in.Capacity.AvailableHours += h
+		in.Capacity.TaughtHours += in.Instructors[i].Hours
+	}
+
+	if in.Months, err = Trend(db, tenantID, today, 12); err != nil {
+		return in, err
+	}
+	if in.Retention, err = retention(db, tenantID, start, next, today); err != nil {
+		return in, err
+	}
+	if in.Cancels, err = cancelDetail(db, tenantID, start, next, tightestNotice(db, tenantID)); err != nil {
+		return in, err
+	}
+	if in.Owed, err = owed(db, tenantID); err != nil {
+		return in, err
+	}
+	if in.Demand, err = demand(db, tenantID, today); err != nil {
+		return in, err
+	}
+	in.Lengths, err = lengthMix(db, tenantID, start, next)
 	return in, err
+}
+
+// tightestNotice is the shortest window in the cancellation scale —
+// the one the policy exists to catch. Zero when none is configured,
+// which switches the late-notice count off rather than guessing.
+func tightestNotice(db *store.DB, tenantID string) float64 {
+	var h float64
+	db.QueryRow(`SELECT COALESCE(MIN(within_hours), 0) FROM cancellation_tiers
+	             WHERE tenant_id = ?`, tenantID).Scan(&h)
+	return h
 }
 
 func count(db *store.DB, tenantID, where, from, to string) (float64, error) {
@@ -195,17 +253,25 @@ func newClients(db *store.DB, tenantID, from, to string) (float64, error) {
 }
 
 func byInstructor(db *store.DB, tenantID, from, to string) ([]InstructorMonth, error) {
+	// Driven from the staff list, not from the bookings: an instructor
+	// who taught nothing this month still has open hours, and leaving
+	// them out would quietly raise the school's utilisation to the
+	// point where an empty diary could read as a full one. Deactivated
+	// staff are excluded — their past lessons are history, and they
+	// have no capacity now.
 	rows, err := db.Query(`
-		SELECT COALESCE(i.name, 'Unknown'),
-		       COUNT(*),
+		SELECT i.id, i.name,
+		       COUNT(b.id),
 		       COALESCE(SUM((julianday(b.end_time) - julianday(b.start_time)) * 24), 0),
 		       COALESCE(SUM(b.price), 0)
-		FROM bookings b
-		LEFT JOIN instructors i ON i.id = b.instructor_id
-		WHERE b.tenant_id = ? AND b.status IN ('completed', 'no_show')
-		  AND b.start_time >= ? AND b.start_time < ?
-		GROUP BY b.instructor_id
-		ORDER BY COUNT(*) DESC`, tenantID, from, to)
+		FROM instructors i
+		LEFT JOIN bookings b
+		       ON b.instructor_id = i.id
+		      AND b.status IN ('completed', 'no_show')
+		      AND b.start_time >= ? AND b.start_time < ?
+		WHERE i.tenant_id = ? AND i.deactivated_at IS NULL
+		GROUP BY i.id
+		ORDER BY COUNT(b.id) DESC, i.name`, from, to, tenantID)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +280,7 @@ func byInstructor(db *store.DB, tenantID, from, to string) ([]InstructorMonth, e
 	var out []InstructorMonth
 	for rows.Next() {
 		var m InstructorMonth
-		if err := rows.Scan(&m.Name, &m.Lessons, &m.Hours, &m.Money); err != nil {
+		if err := rows.Scan(&m.ID, &m.Name, &m.Lessons, &m.Hours, &m.Money); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

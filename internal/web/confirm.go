@@ -36,7 +36,7 @@ type confirmView struct {
 	// Set once a payment has been opened.
 	ClientSecret string
 	// Reaching the card form, which is the top of the paying funnel.
-	// Useful in PostHog as the step before booking_paid; as an Ads
+	// The step before booking_paid. As an Ads
 	// conversion it is mostly noise, so it only reaches Google if the
 	// deployment sets a label for it.
 	Conversion     conversionView

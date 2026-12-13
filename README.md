@@ -287,13 +287,11 @@ there is nothing to ask permission for.
 
 ```
 SENTRY_DSN=https://…        # errors; no cookies, runs without consent
-POSTHOG_KEY=phc_…           # product analytics
-POSTHOG_HOST=https://eu.i.posthog.com   # or us.i.posthog.com
 GOOGLE_ADS_ID=AW-123456789
 GOOGLE_ADS_PAID_LABEL=…     # a booking that took money
 GOOGLE_ADS_BOOKING_LABEL=…  # any booking, including credit-paid
 GOOGLE_ADS_STARTED_LABEL=…  # reached the card form; leave unset to keep
-                            # this a PostHog-only funnel step
+                            # this one unreported
 ```
 
 **Nothing loads before consent.** The decision is made on the server, so

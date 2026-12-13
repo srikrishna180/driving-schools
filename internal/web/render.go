@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/srikrishna180/driving-schools/internal/booking"
+
 	"github.com/srikrishna180/driving-schools/internal/domain"
 	"github.com/srikrishna180/driving-schools/internal/hx"
 )
@@ -62,6 +64,55 @@ var funcs = template.FuncMap{
 	// The arrow carries the direction, so the figure beside it does
 	// not need a minus sign as well.
 	"abs": math.Abs,
+
+	// Bar heights. A zero maximum would divide by zero, and a month
+	// with no lessons at all is exactly when that happens.
+	"barPct": func(v, max int) string {
+		if max <= 0 {
+			return "0"
+		}
+		pct := float64(v) / float64(max) * 100
+		// A real but tiny value still gets a visible sliver, because a
+		// bar of zero height is indistinguishable from no data.
+		if v > 0 && pct < 3 {
+			pct = 3
+		}
+		return strconv.FormatFloat(pct, 'f', 1, 64)
+	},
+
+	// Utilisation can exceed 100 — an instructor who worked outside
+	// their own template — and a bar wider than its track overflows
+	// the card, so it is clamped for the width only. The figure
+	// printed beside it is never clamped.
+	"capPct": func(v float64) string {
+		if v < 0 {
+			v = 0
+		}
+		if v > 100 {
+			v = 100
+		}
+		return strconv.FormatFloat(v, 'f', 1, 64)
+	},
+
+	"maxLessons": func(ms []booking.MonthPoint) int {
+		max := 0
+		for _, m := range ms {
+			if m.Lessons > max {
+				max = m.Lessons
+			}
+		}
+		return max
+	},
+
+	"maxDemand": func(ds []booking.DemandSlot) int {
+		max := 0
+		for _, d := range ds {
+			if d.Lessons > max {
+				max = d.Lessons
+			}
+		}
+		return max
+	},
 
 	// A created_at as better-auth and the ledger write it:
 	// "2026-08-31 03:21:10", space-separated and with seconds, rather than

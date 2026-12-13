@@ -1277,3 +1277,50 @@ p { text-wrap: pretty; }
   .kpi-change.is-down { @apply text-crit; }
   .kpi-note { @apply mt-1 text-[12.5px] leading-relaxed text-ink-2; }
 }
+
+@layer components {
+  /* The twelve-month trend. Bars, server-rendered: twelve numbers do
+     not justify a charting library, and nothing flashes empty while a
+     script loads. Scrolls sideways on a phone rather than squeezing
+     twelve columns into 375px, where none of them would be readable. */
+  .trend {
+    @apply flex items-end gap-1.5 overflow-x-auto pb-1;
+    scrollbar-width: thin;
+  }
+  .trend-col { @apply flex min-w-[34px] flex-1 flex-col items-center gap-1; }
+  .trend-n { @apply text-[11px] font-semibold tabular-nums text-ink-2; }
+  .trend-track { @apply flex h-[92px] w-full items-end rounded-sm bg-surface-2; }
+  .trend-bar { @apply w-full rounded-sm bg-accent transition-[height]; min-height: 2px; }
+  /* The month still being lived through. Hatched rather than merely
+     short, so nobody reads the right-hand edge as a collapse. */
+  .trend-bar.is-partial {
+    background-image: repeating-linear-gradient(45deg,
+      var(--color-accent) 0 4px, color-mix(in oklab, var(--color-accent) 55%, white) 4px 8px);
+  }
+  .trend-m { @apply text-[11px] text-ink-3; }
+
+  /* A proportion, used for utilisation. */
+  .meter { @apply h-2 w-full overflow-hidden rounded-full bg-surface-2; }
+  .meter-fill { @apply h-full rounded-full bg-accent; }
+
+  .util-head { @apply flex flex-wrap items-baseline gap-x-3 gap-y-1; }
+  .util-figure { @apply font-head text-[30px] font-bold leading-none tracking-tight text-ink; }
+
+  .ins-row { @apply flex flex-col gap-2 px-3.5 py-3; }
+  .ins-top { @apply flex items-center gap-3; }
+  .ins-util { @apply flex items-center gap-2.5; }
+
+  /* Label-and-figure pairs. Wraps on a phone instead of forcing a
+     table nobody can read at 375px. */
+  .pairs { @apply grid gap-x-5 gap-y-2; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .pairs > div { @apply flex items-baseline justify-between gap-2 border-b border-line/60 pb-1.5; }
+  .pair-k { @apply text-[13px] text-ink-2; }
+  .pair-v { @apply text-[14px] font-semibold tabular-nums text-ink; }
+
+  .demand { @apply grid gap-1.5; }
+  .demand-cell { @apply flex items-center gap-2.5; }
+  .demand-when { @apply w-[82px] shrink-0 text-[12.5px] text-ink-2; }
+  .demand-track { @apply h-[14px] grow overflow-hidden rounded-sm bg-surface-2; }
+  .demand-bar { @apply h-full rounded-sm bg-accent/80; }
+  .demand-n { @apply w-6 shrink-0 text-right text-[12px] text-ink-3; }
+}
