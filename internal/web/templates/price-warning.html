@@ -20,3 +20,27 @@
 </div>
 {{end}}
 {{end}}
+
+{{/*
+  Worse than a mispriced lesson: this one cannot be bought at all, and
+  fails at the card form where nothing is recorded. Stated as the
+  consequence ("nobody can book") rather than the cause, because the
+  owner knows what they typed and not what Stripe will refuse.
+*/}}
+{{define "unchargeable-warning"}}
+{{if .}}
+<div class="note note-bad" role="alert">
+  <strong>Some lessons can't be paid for, so nobody can book them.</strong>
+  {{range .}}
+  <p class="mt-1">
+    With {{.Instructor}}, a <strong>{{.Service}}</strong> prices at {{money .Price}} —
+    under the {{money .Minimum}} a card payment can be taken for. A learner
+    choosing it reaches the card form and then can't go any further.
+  </p>
+  {{end}}
+  <p class="mt-1">This is almost always an hourly rate of $0 on
+    <a class="link" href="/settings">Settings</a>. Set a real rate and these
+    lessons become bookable again.</p>
+</div>
+{{end}}
+{{end}}

@@ -39,6 +39,7 @@ type catalogueView struct {
 	// the settings page overtakes it, and that page is not visible
 	// from this one.
 	PriceWarnings []config.PriceAnomaly
+	Unchargeable  []config.Unchargeable
 }
 
 func (s *Server) handleCatalogue(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +70,7 @@ func (s *Server) renderCatalogue(w http.ResponseWriter, r *http.Request, view ca
 	view.Services = services
 	view.Packages = packages
 	view.PriceWarnings = s.priceAnomalies(st.TenantID)
+	view.Unchargeable = s.unchargeable(st.TenantID)
 
 	s.renderApp(w, r, "catalogue", view, "catalogue")
 }

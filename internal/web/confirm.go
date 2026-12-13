@@ -233,7 +233,7 @@ func (s *Server) handlePay(w http.ResponseWriter, r *http.Request) {
 		})
 	if err != nil {
 		slog.Error("could not open a payment", "err", err)
-		view.Error = "We couldn't start the payment. Please try again."
+		view.Error = paymentOpenFailed(err)
 		renderNamed(w, r, "confirm-form", view, http.StatusBadGateway)
 		return
 	}

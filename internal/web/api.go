@@ -589,7 +589,7 @@ func (s *Server) handleAPICheckout(w http.ResponseWriter, r *http.Request) {
 		})
 	if err != nil {
 		slog.Error("could not open a payment", "err", err)
-		apiFail(w, http.StatusBadGateway, "We couldn't start the payment. Please try again.")
+		apiFail(w, http.StatusBadGateway, paymentOpenFailed(err))
 		return
 	}
 

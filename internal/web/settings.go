@@ -71,6 +71,7 @@ type settingsView struct {
 	// Raising a rate here can make a fixed price on the shop page stop
 	// being a discount, and the owner cannot see that page from this one.
 	PriceWarnings []config.PriceAnomaly
+	Unchargeable  []config.Unchargeable
 
 	// The scheduling numbers that used to need a developer and a deploy.
 	Rules booking.Rules
@@ -118,6 +119,7 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		Error:         errMsg,
 		Password:      s.passwordCardFor(st.ID, st.Email),
 		PriceWarnings: s.priceAnomalies(st.TenantID),
+		Unchargeable:  s.unchargeable(st.TenantID),
 		Rules: booking.Rules{
 			MinimumNoticeHours:  live.MinimumNoticeHours,
 			BookingWindowDays:   live.BookingWindowDays,
@@ -371,6 +373,17 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		rate, err := strconv.ParseFloat(strings.TrimSpace(r.FormValue("rate")), 64)
 		if err != nil || rate < 0 {
 			redraw("", "An hourly rate has to be a number.", http.StatusBadRequest)
+			return
+		}
+		// Zero used to save happily and price every lesson at $0.00,
+		// which Stripe will not open a payment for — so the booking page
+		// kept advertising the lesson and failed at the card form. A
+		// learner who gets that far and leaves is indistinguishable from
+		// one who never came, so nobody would have found out.
+		if rate == 0 {
+			redraw("", "An hourly rate has to be more than zero — at $0 "+
+				"every lesson prices at nothing and nobody can book.",
+				http.StatusBadRequest)
 			return
 		}
 		if _, err := s.db.Exec(`UPDATE instructors SET hourly_rate = ?
