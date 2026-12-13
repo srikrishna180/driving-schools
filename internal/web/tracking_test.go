@@ -154,3 +154,60 @@ func TestTheWayBackCannotLeaveTheSite(t *testing.T) {
 		}
 	}
 }
+
+// The conversion has to name the Ads account and the label for that
+// specific action. Get it wrong and Google records the sale against
+// the wrong conversion, or silently against none — and nothing on the
+// page looks broken either way.
+func TestAConversionNamesItsAccountAndLabel(t *testing.T) {
+	s := &Server{tracking: Tracking{
+		AdsID:        "AW-12345",
+		AdsPaidLabel: "paidLabel",
+	}}
+	r := httptest.NewRequest("GET", "/receipt/abc", nil)
+	r.AddCookie(&http.Cookie{Name: consentCookie, Value: "yes"})
+
+	v := s.conversion(r, "booking_paid", s.tracking.AdsPaidLabel, "bk_1", 70)
+
+	if !v.Consented {
+		t.Fatal("a consented request produced no conversion")
+	}
+	if v.SendTo != "AW-12345/paidLabel" {
+		t.Errorf("send_to = %q, want AW-12345/paidLabel", v.SendTo)
+	}
+	// The money, not a stand-in: an Ads account optimising against a
+	// made-up number optimises for the wrong bookings.
+	if v.Value != 70 {
+		t.Errorf("value = %v, want the real price", v.Value)
+	}
+	// Google de-duplicates on this, so a refresh is not a second sale.
+	if v.Ref != "bk_1" {
+		t.Errorf("ref = %q, want the booking id", v.Ref)
+	}
+}
+
+// A funnel step nobody chose to bid on reports nowhere, rather than
+// reporting against the account with an empty label — which Google
+// reads as a different conversion entirely.
+func TestAStepWithNoLabelReportsNowhere(t *testing.T) {
+	s := &Server{tracking: Tracking{AdsID: "AW-12345"}}
+	r := httptest.NewRequest("GET", "/x", nil)
+	r.AddCookie(&http.Cookie{Name: consentCookie, Value: "yes"})
+
+	v := s.conversion(r, "booking_started", "", "bk_1", 70)
+	if v.SendTo != "" {
+		t.Errorf("send_to = %q, want empty when no label is configured", v.SendTo)
+	}
+}
+
+// Someone who declined is not tracked, conversion or not. An
+// un-consented conversion is still tracking.
+func TestNoConversionWithoutConsent(t *testing.T) {
+	s := &Server{tracking: Tracking{AdsID: "AW-12345", AdsPaidLabel: "l"}}
+	r := httptest.NewRequest("GET", "/receipt/abc", nil)
+	r.AddCookie(&http.Cookie{Name: consentCookie, Value: "no"})
+
+	if v := s.conversion(r, "booking_paid", "l", "bk_1", 70); v.Consented {
+		t.Error("a conversion was built for somebody who declined")
+	}
+}
