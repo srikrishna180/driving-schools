@@ -63,6 +63,10 @@ type settingsView struct {
 	Cancellation []booking.Tier
 	NoticeWindow float64
 
+	// Every signed-in person can change their own password, so this
+	// card is the one part of the page a non-owner sees.
+	Password passwordCard
+
 	Message string
 	Error   string
 
@@ -102,6 +106,17 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		Timezone:   tz,
 		Message:    message,
 		Error:      errMsg,
+		Password:   s.passwordCardFor(st.ID, st.Email),
+	}
+
+	// An instructor reaches this page for one thing: their own
+	// password. Everything below names colleagues, their hourly rates
+	// and the fee schedule, which is the owner's business.
+	//
+	// The guard is here and not in the template. Hiding a card still
+	// renders the data into the page, where anybody can read it.
+	if !st.IsOwner() {
+		return v, nil
 	}
 
 	// Read with their ids, so each row can be edited in place. Widest
@@ -237,6 +252,24 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
 			"settings.cancellation", "Cancellation terms changed", "tenant", st.TenantID, s.now())
 		redraw("Removed. The terms page says the same thing.", "", http.StatusOK)
+
+	case "add_staff":
+		// Replaces invitations. See createStaffLogin for why a school
+		// this size is better served by handing somebody a password
+		// than by waiting on an email.
+		err := s.createStaffLogin(st.TenantID, r.FormValue("name"), r.FormValue("email"),
+			r.FormValue("password"), "instructor", s.now())
+		if err != nil {
+			redraw("", err.Error(), http.StatusUnprocessableEntity)
+			return
+		}
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"staff.created", "Added "+strings.TrimSpace(r.FormValue("name"))+" to the team",
+			"instructor", "", s.now())
+		redraw(strings.TrimSpace(r.FormValue("name"))+" can sign in now. "+
+			"Give them the password you just set — they can change it from Settings.",
+			"", http.StatusOK)
+		return
 
 	case "transmissions":
 		// Which gearboxes this instructor can teach in. Owner-only, like

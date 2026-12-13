@@ -40,7 +40,7 @@ func (s *Server) handleRobots(w http.ResponseWriter, r *http.Request) {
 	for _, path := range []string{
 		"/book", "/booking/", "/my-bookings", "/my-credit", "/my-account",
 		"/dashboard", "/bookings", "/availability", "/clients", "/activity",
-		"/team", "/settings", "/login", "/logout", "/thank-you",
+		"/settings", "/login", "/logout", "/thank-you",
 		"/forgot-password", "/reset-password", "/accept-invite", "/api/",
 	} {
 		b.WriteString("Disallow: " + path + "\n")

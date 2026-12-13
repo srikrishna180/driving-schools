@@ -7,34 +7,71 @@ import (
 	"testing"
 )
 
-func TestSettingsIsOwnerOnlyAndSendsNothingToOthers(t *testing.T) {
+func TestAnInstructorGetsTheirPasswordAndNothingElseOnSettings(t *testing.T) {
 	// CLAUDE.md records the original defect: instructors saw every
-	// colleague's rate and email here, disabled in the markup so the action
-	// refused their submit — but the data was still in the response.
+	// colleague's rate and email here, disabled in the markup so the
+	// action refused their submit — but the data was still in the
+	// response.
+	//
+	// They reach the page now, because changing your own password is
+	// something every role has to be able to do and this is where it
+	// lives. What they must not reach is anybody else's business, and
+	// the guard for that is in the builder, not the template: a card
+	// that is hidden has still been rendered into the page.
 	s, h := testServer(t)
 
-	var email string
+	var email, colleague string
 	err := s.db.QueryRow(`SELECT u.email FROM user u JOIN instructors i ON i.user_id = u.id
 	                      WHERE i.role != 'owner' AND i.deactivated_at IS NULL LIMIT 1`).Scan(&email)
 	if err != nil {
 		t.Skip("no non-owner instructor")
 	}
-	cookie := signIn(t, s, email)
+	s.db.QueryRow(`SELECT COALESCE(email, '') FROM instructors
+	               WHERE role = 'owner' LIMIT 1`).Scan(&colleague)
+	givePassword(t, s, email, "123")
 
 	r := httptest.NewRequest("GET", "/settings", nil)
-	r.AddCookie(cookie)
+	r.AddCookie(signIn(t, s, email))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 
-	if w.Code != http.StatusNotFound {
-		t.Fatalf("an instructor got %d from /settings, want 404", w.Code)
+	if w.Code != http.StatusOK {
+		t.Fatalf("an instructor got %d from /settings, want 200", w.Code)
 	}
+	page := w.Body.String()
 
-	// And nobody's rate travelled in the refusal.
-	var rate float64
-	s.db.QueryRow(`SELECT hourly_rate FROM instructors WHERE role = 'owner' LIMIT 1`).Scan(&rate)
-	if rate > 0 && strings.Contains(w.Body.String(), "hourly_rate") {
-		t.Error("the refusal carried rate data")
+	if !strings.Contains(page, "Change password") {
+		t.Error("the one thing an instructor comes here for is missing")
+	}
+	if colleague != "" && strings.Contains(page, colleague) {
+		t.Errorf("a colleague's address (%s) was sent to an instructor", colleague)
+	}
+	for _, leak := range []string{"Hourly rate", "Cancellation terms", "Add an instructor",
+		"Transfer ownership", "Remove"} {
+		if strings.Contains(page, leak) {
+			t.Errorf("%q reached an instructor's settings page", leak)
+		}
+	}
+}
+
+// The owner still gets all of it, or the guard above is just a broken page.
+func TestTheOwnerStillSeesTheWholeSettingsPage(t *testing.T) {
+	s, h := testServer(t)
+	givePassword(t, s, "owner@owner.com", "123")
+	r := httptest.NewRequest("GET", "/settings", nil)
+	r.AddCookie(signIn(t, s, "owner@owner.com"))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("the owner got %d from /settings", w.Code)
+	}
+	page := w.Body.String()
+	for _, want := range []string{"Hourly rate", "Cancellation terms",
+		"Add an instructor", "Change password"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the owner's settings page is missing %q", want)
+		}
 	}
 }
 

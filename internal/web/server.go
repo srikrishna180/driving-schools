@@ -180,8 +180,6 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	s.appAPIRoutes(mux)
 	mux.HandleFunc("GET /packages", s.handlePackages)
 	mux.HandleFunc("GET /packages/{slug}", s.handleBuyPackage)
-	mux.HandleFunc("GET /accept-invite", s.handleAcceptForm)
-	mux.HandleFunc("POST /accept-invite", s.handleAccept)
 
 	// Authenticated by the token in the URL: a calendar app cannot log in.
 	mux.HandleFunc("GET /calendar/{id}", s.handleCalendarFeed)
@@ -190,6 +188,9 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	mux.HandleFunc("GET /login", s.handleLoginForm)
 	mux.HandleFunc("POST /login", s.handleLogin)
 	mux.HandleFunc("POST /logout", s.handleLogout)
+	// Any signed-in person, whatever their role. It can only ever touch
+	// the account behind the session making the request.
+	mux.HandleFunc("POST /password", s.handleChangePassword)
 	mux.HandleFunc("GET /forgot-password", s.handleForgotForm)
 	mux.HandleFunc("POST /forgot-password", s.handleForgot)
 	mux.HandleFunc("GET /reset-password", s.handleResetForm)
@@ -211,8 +212,6 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// Also owner-only: it names customers and staff across the whole school.
 	mux.HandleFunc("GET /activity", s.requireOwner(s.handleActivity))
 	// Owner-only: it shows colleagues' addresses and can grant owner powers.
-	mux.HandleFunc("GET /team", s.requireOwner(s.handleTeam))
-	mux.HandleFunc("POST /team", s.requireOwner(s.handleInvite))
 
 	// Customers — a separate boundary from staff, so neither sees the
 	// other's navigation over their own account.
@@ -242,7 +241,7 @@ func (s *Server) Routes(staticDir http.FileSystem) http.Handler {
 	// Owner-only: this page names every colleague's rate and email.
 	mux.HandleFunc("GET /catalogue", s.requireOwner(s.handleCatalogue))
 	mux.HandleFunc("POST /catalogue", s.requireOwner(s.handleCatalogueSave))
-	mux.HandleFunc("GET /settings", s.requireOwner(s.handleSettings))
+	mux.HandleFunc("GET /settings", s.requireStaff(s.handleSettings))
 	mux.HandleFunc("POST /settings", s.requireOwner(s.handleSettingsSave))
 	mux.HandleFunc("GET /bookings/new", s.requireStaff(s.handleNewBooking))
 	mux.HandleFunc("GET /bookings/new/slots", s.requireStaff(s.handleNewBookingSlots))

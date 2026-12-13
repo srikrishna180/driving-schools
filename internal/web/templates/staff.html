@@ -172,7 +172,6 @@
   <a href="/availability" class="{{if eq .Nav "availability"}}on{{end}}">Availability</a>
   {{if .Staff.IsOwner}}<a href="/clients" class="{{if eq .Nav "clients"}}on{{end}}">Learners</a>
   <a href="/activity" class="{{if eq .Nav "activity"}}on{{end}}">Activity</a>
-  <a href="/team" class="{{if eq .Nav "team"}}on{{end}}">Team</a>
   <a href="/settings" class="{{if eq .Nav "settings"}}on{{end}}">Settings</a>{{end}}
   <span class="grow"></span>
   <form method="post" action="/logout" hx-post="/logout">

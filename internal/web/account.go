@@ -119,6 +119,11 @@ type accountView struct {
 	Credit   float64
 	Policy   string
 
+	// The same card staff get on Settings. Changing your own password
+	// is identical whoever you are, so there is nothing role-specific
+	// here worth a second implementation.
+	Password passwordCard
+
 	NeedsAddress bool
 	Message      string
 	Error        string
@@ -201,6 +206,7 @@ func (s *Server) buildAccountView(r *http.Request, nav string) (accountView, err
 		// Always: the instructor drives to the learner, so there is no
 		// version of this school that does not need an address.
 		NeedsAddress: true,
+		Password:     s.passwordCardFor(c.User.ID, c.User.Email),
 	}
 
 	view.Credit, _ = booking.AvailableBalance(s.db, c.TenantID, c.ClientID)

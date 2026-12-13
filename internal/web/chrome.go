@@ -77,7 +77,6 @@ func staffNav(st Staff, current string) []navItem {
 			navItem{Label: "Learners", Href: "/clients", Icon: "people"},
 			navItem{Label: "Activity", Href: "/activity", Icon: "activity"},
 			navItem{Label: "Shop", Href: "/catalogue", Icon: "tag"},
-			navItem{Label: "Team", Href: "/team", Icon: "team"},
 			navItem{Label: "Settings", Href: "/settings", Icon: "cog"},
 		)
 	}
@@ -114,8 +113,6 @@ func mark(items []navItem, current string) []navItem {
 			items[i].Active = items[i].Href == "/activity"
 		case "catalogue":
 			items[i].Active = items[i].Href == "/catalogue"
-		case "team":
-			items[i].Active = items[i].Href == "/team"
 		case "settings":
 			items[i].Active = items[i].Href == "/settings"
 		case "credit":

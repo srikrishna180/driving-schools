@@ -958,14 +958,18 @@ func (s *Server) handleAPIStaffAvailability(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, view)
 }
 
+// handleAPIStaffTeam lists the team for the phone app.
+//
+// The web team page is gone — staff are managed on Settings now, and
+// invitations with it — so this reads the same rows that page does.
+// Owner-only, like the settings screen it mirrors.
 func (s *Server) handleAPIStaffTeam(w http.ResponseWriter, r *http.Request) {
-	st := staffFrom(r)
-	view, err := s.buildTeamView(st, inviteView{})
+	view, err := s.buildSettings(r, "", "")
 	if err != nil {
 		apiFail(w, http.StatusInternalServerError, "Couldn't load the team.")
 		return
 	}
-	writeJSON(w, http.StatusOK, view)
+	writeJSON(w, http.StatusOK, map[string]any{"team": view.Team})
 }
 
 // handleAPIStaffAction completes, no-shows or cancels a booking.
@@ -1033,6 +1037,6 @@ func (s *Server) staffAPIRoutes(mux *http.ServeMux) {
 	owner("/clients", s.handleAPIStaffClients)
 	owner("/clients/{id}", s.handleAPIStaffClientDetail)
 	owner("/activity", s.handleAPIStaffActivity)
-	owner("/settings", s.handleAPIStaffSettings)
 	owner("/team", s.handleAPIStaffTeam)
+	owner("/settings", s.handleAPIStaffSettings)
 }
