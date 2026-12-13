@@ -1205,3 +1205,41 @@ p { text-wrap: pretty; }
   }
   .logbook .linkish { @apply mt-1; }
 }
+
+@layer base {
+  /* Anything you can click says so under the mouse.
+     Tailwind v4's Preflight gives buttons `cursor: default`, matching the
+     bare HTML default rather than what every application on the web does,
+     so every button in here was an arrow. Stated once, for the whole app,
+     rather than remembered per component — it was already being
+     remembered in eight places and missed in the rest.
+     Disabled is the exception: it is not clickable, and a pointer over it
+     promises something that will not happen. */
+  button,
+  [role="button"],
+  summary,
+  select,
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="submit"],
+  input[type="reset"],
+  input[type="file"]::file-selector-button {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* A date or time field opens a picker on click, but the text in it is
+     still selectable, so it keeps the caret. */
+  input[type="date"],
+  input[type="time"] {
+    cursor: text;
+  }
+}
