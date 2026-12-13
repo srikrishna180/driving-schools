@@ -43,6 +43,56 @@
        it fills any of this in, so an instructor's page never carries
        a colleague's rate or the fee schedule in its markup. */}}
   {{if .Staff.IsOwner}}
+    {{/*
+      The three numbers that used to be a phone call and a deploy.
+      Each says what it does in the owner's own terms, not the field
+      name — "how soon" rather than "minimum notice hours".
+    */}}
+    <div class="card">
+      <div class="card-head"><span class="card-title">Booking rules</span></div>
+      <div class="card-body">
+        <form hx-post="/settings" hx-target="#main" class="grid gap-4">
+          <input type="hidden" name="intent" value="rules">
+
+          <div class="field">
+            <label class="label" for="notice">Least notice you'll take</label>
+            <div class="flex items-center gap-2">
+              <input class="input w-24" id="notice" name="notice" inputmode="decimal"
+                     value="{{.Rules.MinimumNoticeHours}}" required>
+              <span class="muted text-[14px]">hours before the lesson</span>
+            </div>
+            <p class="hint">A learner can't book anything sooner than this.
+              Raise it if people book for the same morning and you can't get there.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="window">How far ahead people can book</label>
+            <div class="flex items-center gap-2">
+              <input class="input w-24" id="window" name="window" inputmode="numeric"
+                     value="{{.Rules.BookingWindowDays}}" required>
+              <span class="muted text-[14px]">days</span>
+            </div>
+            <p class="hint">The calendar stops here. Longer fills the diary earlier;
+              shorter keeps you free to change your mind.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="buffer">Travel time between lessons</label>
+            <div class="flex items-center gap-2">
+              <input class="input w-24" id="buffer" name="buffer" inputmode="numeric"
+                     value="{{.Rules.TravelBufferMinutes}}" required>
+              <span class="muted text-[14px]">minutes</span>
+            </div>
+            <p class="hint">Kept free either side of every booking so you can get
+              between pickups. It never pushes your first lesson later or drops
+              your last — nobody is travelling from anywhere at 9am.</p>
+          </div>
+
+          <div><button class="btn" type="submit">Save booking rules</button></div>
+        </form>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-head"><span class="card-title">School</span></div>
       <div class="card-body">

@@ -72,6 +72,22 @@ func (s *Server) school() config.School {
 		return out
 	}
 
+	// The three scheduling numbers ride along too, for the same reason
+	// the tiers do: read on the same pages, changed as rarely, and a
+	// second cache would only be a second thing to forget to drop.
+	rules, err := booking.LoadRules(s.db, tenantID, booking.Rules{
+		MinimumNoticeHours:  s.cfg.MinimumNoticeHours,
+		BookingWindowDays:   s.cfg.BookingWindowDays,
+		TravelBufferMinutes: s.cfg.TravelBufferMinutes,
+	})
+	if err != nil {
+		slog.Error("booking rules: could not load, using the configured ones", "err", err)
+		return out
+	}
+	out.MinimumNoticeHours = rules.MinimumNoticeHours
+	out.BookingWindowDays = rules.BookingWindowDays
+	out.TravelBufferMinutes = rules.TravelBufferMinutes
+
 	out.Services = catalog.Plain(services)
 	out.Packages = catalog.PlainPackages(packages)
 	out.CancellationTiers = booking.Plain(tiers)

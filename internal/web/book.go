@@ -255,13 +255,18 @@ func (s *Server) calendarFor(tenantID, instructorID string, minutes int,
 		return calendarPanel{}, err
 	}
 
+	// school(), not cfg: these three are the owner's to change, and
+	// reading the compiled-in values here would let the setting save
+	// and then do nothing — the worst kind of broken, because the page
+	// agrees with you.
+	rules := s.school()
 	opt := domain.SlotOptions{
 		Timezone:           tz,
-		MinimumNoticeHours: s.cfg.MinimumNoticeHours,
+		MinimumNoticeHours: rules.MinimumNoticeHours,
 		Now:                now,
 		StepMinutes:        s.cfg.SlotStepMinutes,
-		BufferMinutes:      s.cfg.TravelBufferMinutes,
-		LastBookableDate:   domain.AddDays(today, s.cfg.BookingWindowDays),
+		BufferMinutes:      rules.TravelBufferMinutes,
+		LastBookableDate:   domain.AddDays(today, rules.BookingWindowDays),
 	}
 
 	var times []string

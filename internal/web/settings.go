@@ -72,6 +72,9 @@ type settingsView struct {
 	// being a discount, and the owner cannot see that page from this one.
 	PriceWarnings []config.PriceAnomaly
 
+	// The scheduling numbers that used to need a developer and a deploy.
+	Rules booking.Rules
+
 	Message string
 	Error   string
 
@@ -103,6 +106,8 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		return settingsView{}, err
 	}
 
+	live := s.school()
+
 	v := settingsView{
 		Title:         "Settings",
 		SchoolName:    schoolName,
@@ -113,6 +118,11 @@ func (s *Server) buildSettings(r *http.Request, message, errMsg string) (setting
 		Error:         errMsg,
 		Password:      s.passwordCardFor(st.ID, st.Email),
 		PriceWarnings: s.priceAnomalies(st.TenantID),
+		Rules: booking.Rules{
+			MinimumNoticeHours:  live.MinimumNoticeHours,
+			BookingWindowDays:   live.BookingWindowDays,
+			TravelBufferMinutes: live.TravelBufferMinutes,
+		},
 	}
 
 	// An instructor reaches this page for one thing: their own
@@ -325,6 +335,36 @@ func (s *Server) handleSettingsSave(w http.ResponseWriter, r *http.Request) {
 		} else {
 			redraw("Saved.", "", http.StatusOK)
 		}
+
+	case "rules":
+		notice, errN := strconv.ParseFloat(strings.TrimSpace(r.FormValue("notice")), 64)
+		window, errW := strconv.Atoi(strings.TrimSpace(r.FormValue("window")))
+		buffer, errB := strconv.Atoi(strings.TrimSpace(r.FormValue("buffer")))
+		if errN != nil || errW != nil || errB != nil {
+			redraw("", "Those all have to be numbers.", http.StatusBadRequest)
+			return
+		}
+
+		rules := booking.Rules{
+			MinimumNoticeHours:  notice,
+			BookingWindowDays:   window,
+			TravelBufferMinutes: buffer,
+		}
+		// Checked before saving rather than after: a combination that
+		// empties the calendar looks like an outage, and the owner who
+		// set it is the last person who would suspect a setting.
+		if msg := booking.ValidateRules(rules); msg != "" {
+			redraw("", msg, http.StatusBadRequest)
+			return
+		}
+		if err := booking.SaveRules(s.db, st.TenantID, rules); err != nil {
+			redraw("", "Couldn't save those.", http.StatusInternalServerError)
+			return
+		}
+		s.catalogueChanged()
+		booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+			"settings.rules", "Changed the booking rules", "", "", s.now())
+		redraw("Saved. The booking page uses these straight away.", "", http.StatusOK)
 
 	case "rate":
 		id := r.FormValue("instructor")
