@@ -291,3 +291,47 @@ func SlotOpened(to, clientName, schoolName, bookingWord, dateLabel, bookURL stri
 		Body:    body.String(),
 	}
 }
+
+// Moved tells someone their booking is now at a different time.
+//
+// A reschedule used to send nothing at all. The booking changed in the
+// database and the only record the customer held — the confirmation
+// email naming the old time — silently became wrong. Someone who moved
+// a lesson weeks ahead had nothing to check it against, and the
+// likeliest outcome is turning up on the old date.
+//
+// Both times are stated. "Your lesson has moved" invites the question
+// "moved from what?", and a customer who moved two bookings needs to
+// know which one this is about. The old time first, struck through in
+// prose rather than markup, because these are plain-text emails.
+func Moved(b Booking, bookingWord, previousStart string) Message {
+	var body strings.Builder
+	fmt.Fprintf(&body, "Hi %s,\n\n", firstName(b.ClientName))
+	fmt.Fprintf(&body, "Your %s with %s has been moved.\n\n", bookingWord, b.SchoolName)
+	fmt.Fprintf(&body, "Was:\t%s\n", previousStart)
+	fmt.Fprintf(&body, "Now:\t%s\n", b.StartTime)
+
+	if b.Transmission != "" {
+		fmt.Fprintf(&body, "\nTransmission: %s\n", b.Transmission)
+	}
+	if b.Address != "" {
+		fmt.Fprintf(&body, "\nWe'll come to you at:\n%s\n", b.Address)
+	}
+
+	// Deliberately not restating the price. Moving a booking keeps its
+	// id, its price and its payment — naming an amount again reads as a
+	// second charge, which is the one thing a customer fears when an
+	// email about money arrives unprompted.
+	if b.ManageURL != "" {
+		fmt.Fprintf(&body, "\nNeed to change it again?\n%s\n", b.ManageURL)
+	}
+	fmt.Fprintf(&body, "\n%s\n", b.SchoolName)
+
+	return Message{
+		To: b.ClientEmail,
+		// The new time is in the subject so the inbox list alone answers
+		// "when is it now?" without opening anything.
+		Subject: fmt.Sprintf("Your %s has moved to %s", bookingWord, b.StartTime),
+		Body:    body.String(),
+	}
+}

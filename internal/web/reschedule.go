@@ -1,13 +1,16 @@
 package web
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/domain"
+	"github.com/srikrishna180/driving-schools/internal/email"
 )
 
 // Moving a booking.
@@ -194,7 +197,62 @@ func (s *Server) handleRescheduleSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Tell them where it went. Without this the move happened only in the
+	// database, and the confirmation email they still hold — naming the
+	// old time — quietly became wrong, which ends with somebody turning
+	// up on the wrong day.
+	s.notifyMoved(r.Context(), bookingID, b.StartTime)
+
 	http.Redirect(w, r, "/my-bookings?moved=1", http.StatusSeeOther)
+}
+
+// notifyMoved emails the customer their booking's new time.
+//
+// Read after the move has committed, so the new time is whatever was
+// actually stored rather than what we asked for. Never fatal and never
+// awaited into the failure path: the booking has already moved, and
+// reporting that as a failure would invite the customer to move it
+// again.
+func (s *Server) notifyMoved(ctx context.Context, bookingID, previousStart string) {
+	var clientName, clientEmail, newStart, address, transmission string
+	err := s.db.QueryRow(`
+		SELECT coalesce(c.name, ''), coalesce(c.email, ''), b.start_time,
+		       coalesce(b.service_address, ''), coalesce(b.transmission, '')
+		FROM bookings b JOIN clients c ON c.id = b.client_id
+		WHERE b.id = ?`, bookingID).
+		Scan(&clientName, &clientEmail, &newStart, &address, &transmission)
+	if err != nil {
+		slog.Error("moved notice: cannot read the booking",
+			"booking", bookingID, "err", err)
+		return
+	}
+	if clientEmail == "" {
+		return
+	}
+
+	_, schoolName, _, err := s.tenant()
+	if err != nil {
+		slog.Error("moved notice: cannot read the school", "err", err)
+		return
+	}
+
+	go s.mail.Send(context.WithoutCancel(ctx), email.Moved(email.Booking{
+		ClientName:   clientName,
+		ClientEmail:  clientEmail,
+		SchoolName:   schoolName,
+		StartTime:    domain.FormatDateTimeLong(newStart),
+		Address:      address,
+		Transmission: s.cfg.TransmissionLabel(transmission),
+		ManageURL:    s.manageURLFor(clientIDOf(s, bookingID), bookingID),
+	}, "lesson", domain.FormatDateTimeLong(previousStart)))
+}
+
+// clientIDOf answers which client a booking belongs to, so the manage
+// link can be the right one for them.
+func clientIDOf(s *Server, bookingID string) string {
+	var id string
+	s.db.QueryRow(`SELECT client_id FROM bookings WHERE id = ?`, bookingID).Scan(&id)
+	return id
 }
 
 // rescheduleFailed redraws the page with the reason, rather than dropping
