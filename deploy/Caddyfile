@@ -34,3 +34,17 @@ driveacademy.au, app.driveacademy.au {
 # www.example.com {
 # 	reverse_proxy 127.0.0.1:8082
 # }
+
+# --- Kerbway itself ----------------------------------------------------
+# Not a school: the product's own site, and the lookup the iPhone app
+# calls before it knows which school's server to talk to. One process for
+# every customer, so it does not sit behind any school's port.
+kerbway.app, www.kerbway.app {
+	reverse_proxy 127.0.0.1:8090
+
+	encode zstd gzip
+	log {
+		output file /var/log/caddy/kerbway.log
+		format json
+	}
+}

@@ -1,0 +1,40 @@
+# The school lookup, and Kerbway's own public pages.
+#
+# Not a template, unlike driving-schools@.service: there is exactly one
+# directory for all customers, which is the whole point of it. One school
+# going down must not take the lookup with it, so it is its own unit and
+# its own process.
+
+[Unit]
+Description=Kerbway directory (school lookup and public pages)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=LISTEN=127.0.0.1:8090
+Environment=SCHOOLS_FILE=/etc/kerbway/schools.json
+ExecStart=/usr/local/bin/kerbway-directory
+
+# The file is re-read when it changes, so adding a school is an edit and
+# nothing else. This is here for the case where somebody would rather be
+# explicit about it.
+ExecReload=/bin/kill -HUP $MAINPID
+
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=always
+RestartSec=2
+
+# It reads one small JSON file and answers HTTP. It has no database, no
+# keys and nothing to write, so it is given nothing it could write to.
+User=kerbway
+Group=kerbway
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/kerbway
+
+[Install]
+WantedBy=multi-user.target
