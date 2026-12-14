@@ -193,7 +193,7 @@ func (s *Server) fulfil(ctx context.Context, intent payment.Intent) error {
 		StartTime:   domain.FormatDateTimeLong(m["startTime"]),
 		Price:       price,
 		Address:     details.Address,
-		ManageURL:   guest.URL(s.appURL, s.secret, made.BookingID),
+		ManageURL:   s.manageURLFor(made.ClientID, made.BookingID),
 		// Looked up from the metadata the checkout carried, since the
 		// webhook has no session and no view behind it.
 		Transmission: s.cfg.TransmissionLabel(m["transmission"]),
