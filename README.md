@@ -234,50 +234,46 @@ carrying one is `immutable` for a year while a bare path gets an hour. The
 hash changes exactly when the bytes do, so a new build invalidates every
 cache at once and nothing is ever stranded.
 
-Nothing in front of Fly caches HTML today. Adding a CDN is a DNS change
+Nothing in front of Caddy caches HTML today. Adding a CDN is a DNS change
 rather than a code change; a proxy should additionally be told to bypass the
 cache when the session cookie is present, so a signed-in visitor is not
 served a cached page offering them a login link.
 
 ## Deploying
 
-```bash
-fly deploy --app drive-academy-go --remote-only --ha=false
-```
+The app runs on a DigitalOcean droplet: one systemd service per school
+(`driving-schools@<school>`), with Caddy in front for TLS. There is no
+container. The binary is static and carries its own templates, CSS and
+timezone data.
 
-Two things this app does *not* do, both of which bit on the first deploy:
-
-**It runs no migrations.** `internal/store` opens the database and sets
-pragmas; the schema comes from the TypeScript app's `drizzle/` directory.
-A fresh, empty volume therefore gets a process that starts, answers
-`/health`, and 500s on the first query. Until the port owns its own schema,
-a new deployment has to be seeded from the other stack — restore a volume
-snapshot, or copy `data/app.db` across.
-
-**It must run as root.** Fly's init mounts the volume as `uid: 0, gid: 0,
-chmod 0755` on every boot, and that is not configurable. SQLite writes
-`app.db-wal` and `app.db-shm` *beside* the database, so it needs write
-permission on the directory, which a non-root user cannot be granted. The
-failure is quiet and misleading: reads work, so every page renders, and the
-only symptom is that writes 500 — signing in verifies the password and then
-fails to insert the session. Chowning the volume does not help, because the
-next boot re-mounts it root-owned. See the comment in the `Dockerfile`.
-
-A corollary of the `FROM scratch` image: there is no shell, so
-`fly ssh console` cannot reach a running instance. To inspect the database,
-restore the volume's snapshot into a second volume of the same name and
-attach a throwaway machine to it:
+First time on a fresh Ubuntu 24.04 box, as root:
 
 ```bash
-fly volumes create data --app drive-academy-go --region syd \
-  --snapshot-id <snapshot> --size 3
-fly machine run alpine:3 --app drive-academy-go --region syd \
-  --volume data:/data --rm -- /bin/sh -c 'apk add --no-cache sqlite; sqlite3 /data/app.db ".tables"'
+ssh root@<droplet> 'bash -s' < deploy/setup.sh
 ```
 
-The running app keeps its own volume, so this is safe to do in production.
-Output goes to `fly logs`, not to your terminal. Destroy the extra volume
-afterwards.
+Each release builds and tests locally, then copies the binary over and
+restarts the service:
+
+```bash
+./deploy/deploy.sh root@<droplet> drive-academy
+```
+
+The school lookup (`kerbway-directory`) ships on its own with
+`./deploy/deploy-directory.sh root@<droplet>`.
+
+What lives where on the droplet:
+
+- `/usr/local/bin/driving-schools`: the binary
+- `/etc/driving-schools/<school>.env`: that school's secrets (see
+  `deploy/example.env`)
+- `/var/lib/driving-schools/<school>/app.db`: the database
+- `/etc/caddy/Caddyfile`: routing, from `deploy/Caddyfile`
+
+Schema changes need no separate step. `store.Open` applies any pending
+migrations on boot, before the server listens.
+
+Logs go to the journal: `journalctl -u driving-schools@drive-academy`.
 
 ## Analytics, advertising and error reporting
 
