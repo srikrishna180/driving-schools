@@ -7,9 +7,14 @@
 // thing no instructor knows and the kind of screen an App Review engineer
 // reads as unfinished software.
 //
-// Matching is by email domain, with exact addresses as the escape hatch:
-// most small schools are a Gmail address and a car, so "everyone at
-// @school.com.au" cannot be the only rule.
+// Matching is by email domain, with exact addresses as an escape hatch.
+// Neither reaches the common case, though: most of these schools are one
+// to four people on their own gmail.com addresses, where a domain match
+// would point every Gmail user in the country at one school and an exact
+// list means we edit a file every time somebody is hired. So a school
+// also has a short code, which the owner passes on to staff the way they
+// already pass on everything else, and which the app asks for when the
+// address alone finds nothing.
 package directory
 
 import (
@@ -31,10 +36,16 @@ type School struct {
 	// school with its own mail.
 	Domains []string `json:"domains,omitempty"`
 
-	// Addresses matches one person exactly, for the schools whose staff
-	// are on gmail.com and who therefore cannot be matched by domain
-	// without pointing every Gmail user in the country at them.
+	// Addresses matches one person exactly: the owner whose school has a
+	// domain but who still uses a personal address, or one person at a
+	// franchise that shares a domain.
 	Addresses []string `json:"addresses,omitempty"`
+
+	// Code is what somebody types when their address matches nothing —
+	// the case for a school whose four instructors are all on gmail.
+	// Compared with case and spaces ignored, because it is read off a
+	// text message or the side of a car.
+	Code string `json:"code,omitempty"`
 }
 
 type file struct {
@@ -92,9 +103,20 @@ func (d *Directory) reload() error {
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return fmt.Errorf("directory file %s: %w", d.path, err)
 	}
+	codes := map[string]string{}
 	for i, s := range parsed.Schools {
 		if s.Name == "" || s.URL == "" {
 			return fmt.Errorf("directory file %s: school %d needs a name and a url", d.path, i)
+		}
+		if code := normaliseCode(s.Code); code != "" {
+			if other, taken := codes[code]; taken {
+				// Two schools with one code means whoever typed it gets
+				// somebody else's server, which is the one outcome this
+				// whole file exists to prevent.
+				return fmt.Errorf("directory file %s: %s and %s share the code %q",
+					d.path, other, s.Name, s.Code)
+			}
+			codes[code] = s.Name
 		}
 		if !strings.HasPrefix(s.URL, "https://") {
 			// Plain http would hand the bearer token to anyone on the
@@ -153,6 +175,44 @@ func (d *Directory) Lookup(email string) (School, bool) {
 		}
 	}
 	return School{}, false
+}
+
+// LookupCode returns the school with this code.
+//
+// The fallback when an address matches nothing. Codes are compared with
+// case and spaces ignored: it is typed from memory or off a text message,
+// and "drive 01" should not be a different school from "DRIVE01".
+func (d *Directory) LookupCode(code string) (School, bool) {
+	if d.path != "" {
+		_ = d.reload()
+	}
+	want := normaliseCode(code)
+	if want == "" {
+		return School{}, false
+	}
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	for _, s := range d.schools {
+		if normaliseCode(s.Code) == want {
+			return s, true
+		}
+	}
+	return School{}, false
+}
+
+func normaliseCode(code string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(code) {
+		// Spaces and hyphens dropped rather than rejected: somebody
+		// reading "DRIVE-01" aloud is describing the same school as
+		// somebody who types "drive01".
+		if r == ' ' || r == '-' || r == '_' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 // Count reports how many schools are loaded, for the health endpoint.

@@ -218,3 +218,42 @@ func TestTheHealthCountSeesANewFileToo(t *testing.T) {
 		t.Fatalf("want 2 after the edit, got %d", n)
 	}
 }
+
+// The case this whole feature exists for: four instructors, four gmail
+// addresses, nothing to match on but the code the owner gave them.
+func TestAGmailSchoolIsFoundByItsCode(t *testing.T) {
+	d := NewStatic([]School{{
+		Name: "Westside Driving", URL: "https://westside.example", Code: "WEST01",
+	}})
+
+	for _, typed := range []string{"WEST01", "west01", "west 01", "WEST-01", " west01 "} {
+		got, ok := d.LookupCode(typed)
+		if !ok || got.Name != "Westside Driving" {
+			t.Fatalf("%q found %v %v", typed, got, ok)
+		}
+	}
+}
+
+// A blank code must not match the schools that have none, or everybody
+// who leaves the field empty lands at whichever school is first.
+func TestABlankCodeMatchesNothing(t *testing.T) {
+	d := NewStatic([]School{{Name: "No Code", URL: "https://nocode.example"}})
+	if _, ok := d.LookupCode("   "); ok {
+		t.Fatal("a blank code matched a school with no code")
+	}
+}
+
+// Two schools sharing a code means somebody reaches the wrong server,
+// which is the one outcome the directory exists to prevent. It has to be
+// a startup failure, not a coin toss at sign-in.
+func TestTwoSchoolsCannotShareACode(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "schools.json")
+	os.WriteFile(path, []byte(`{"schools":[
+		{"name":"One","url":"https://one.example","code":"DRIVE01"},
+		{"name":"Two","url":"https://two.example","code":"drive-01"}
+	]}`), 0o600)
+
+	if _, err := Open(path); err == nil {
+		t.Fatal("want a refusal, got none")
+	}
+}

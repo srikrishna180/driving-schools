@@ -47,6 +47,12 @@ func (s *Server) Handler() http.Handler {
 
 type lookupRequest struct {
 	Email string `json:"email"`
+
+	// Sent instead of, or as well as, the address when the address found
+	// nothing. A school whose staff are all on gmail has no domain to
+	// match, and listing four personal addresses by hand does not
+	// survive the fifth person being hired.
+	Code string `json:"code"`
 }
 
 type lookupResponse struct {
@@ -70,14 +76,27 @@ func (s *Server) handleLookup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	school, ok := s.dir.Lookup(req.Email)
+	// The code wins when it is given, because it is only ever typed
+	// after the address has already failed.
+	school, ok := School{}, false
+	if strings.TrimSpace(req.Code) != "" {
+		school, ok = s.dir.LookupCode(req.Code)
+		if !ok {
+			writeJSON(w, http.StatusNotFound, map[string]string{
+				"error": "That school code didn't match anything. Check it with whoever runs your school.",
+			})
+			return
+		}
+	} else {
+		school, ok = s.dir.Lookup(req.Email)
+	}
 	if !ok {
 		// Deliberately the same answer whether the domain is unknown or
 		// the address is simply not one we have been told about: this
 		// endpoint takes an unauthenticated email address, and it should
 		// not become a way to ask "is this person a customer of yours?"
 		writeJSON(w, http.StatusNotFound, map[string]string{
-			"error": "We couldn't find a driving school for that address. Check with whoever runs your school.",
+			"error": "We couldn't find a driving school for that address. If your school gave you a code, enter it below.",
 		})
 		return
 	}
