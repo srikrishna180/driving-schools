@@ -252,8 +252,11 @@ First time on a fresh Ubuntu 24.04 box, as root:
 ssh root@<droplet> 'bash -s' < deploy/setup.sh
 ```
 
-Each release builds and tests locally, then copies the binary over and
-restarts the service:
+A merge to `main` deploys itself: CI tests and builds the binary, copies
+it to the droplet as the `deploy` user and runs `ds-activate`, then checks
+that the site answers 200 (see `.github/workflows/ci.yml`).
+
+To deploy by hand from a Mac instead (tests, builds, copies, restarts):
 
 ```bash
 ./deploy/deploy.sh root@<droplet> drive-academy
