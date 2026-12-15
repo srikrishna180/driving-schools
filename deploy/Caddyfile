@@ -40,7 +40,15 @@ driveacademy.au, app.driveacademy.au {
 # calls before it knows which school's server to talk to. One process for
 # every customer, so it does not sit behind any school's port.
 kerbway.app, www.kerbway.app {
-	reverse_proxy 127.0.0.1:8090
+	# The App Review demo school: its own driving-schools instance
+	# (driving-schools@demo) with invented data, under a path so it needs
+	# no DNS record of its own.
+	handle_path /demo/* {
+		reverse_proxy 127.0.0.1:8084
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8090
+	}
 
 	encode zstd gzip
 	log {

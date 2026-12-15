@@ -278,6 +278,12 @@ migrations on boot, before the server listens.
 
 Logs go to the journal: `journalctl -u driving-schools@drive-academy`.
 
+A second instance, `driving-schools@demo` on port 8084, is the App Review
+demo school: invented people only, served at `https://kerbway.app/demo`,
+listed in the directory by the two demo addresses. It runs the same
+binary; `ds-activate` restarts it after each deploy. It has no Stripe,
+email or Google keys, so reminders are only logged.
+
 ## Analytics, advertising and error reporting
 
 All four are off until their environment variables are set. A clone with
