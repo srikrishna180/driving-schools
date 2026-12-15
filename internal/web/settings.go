@@ -510,24 +510,7 @@ func (s *Server) removeStaffNoted(w http.ResponseWriter, r *http.Request, st Sta
 	// Clears forward-looking scheduling only. Past rows stay: they explain
 	// history. Time off dated in the past is left alone for the same reason.
 	err = s.db.Tx(func(tx *sql.Tx) error {
-		if _, err := tx.Exec(`UPDATE instructors SET deactivated_at = CURRENT_TIMESTAMP
-		                      WHERE id = ?`, id); err != nil {
-			return err
-		}
-		for _, stmt := range []struct {
-			sql  string
-			args []any
-		}{
-			{`DELETE FROM availability_templates WHERE instructor_id = ?`, []any{id}},
-			{`DELETE FROM extra_availability WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
-			{`DELETE FROM blocked_dates WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
-			{`DELETE FROM waitlist_entries WHERE instructor_id = ?`, []any{id}},
-		} {
-			if _, err := tx.Exec(stmt.sql, stmt.args...); err != nil {
-				return err
-			}
-		}
-		return nil
+		return deactivateInstructor(tx, id, today)
 	})
 	if err != nil {
 		redraw("", "Couldn't remove them.", http.StatusInternalServerError)
@@ -640,4 +623,29 @@ func upperFirst(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// deactivateInstructor takes somebody off the team inside a transaction:
+// marks the row and clears their forward-looking scheduling. Past rows
+// stay, because they explain history. Shared by an owner removing someone
+// and by someone deleting their own account from the app.
+func deactivateInstructor(tx *sql.Tx, id, today string) error {
+	if _, err := tx.Exec(`UPDATE instructors SET deactivated_at = CURRENT_TIMESTAMP
+	                      WHERE id = ?`, id); err != nil {
+		return err
+	}
+	for _, stmt := range []struct {
+		sql  string
+		args []any
+	}{
+		{`DELETE FROM availability_templates WHERE instructor_id = ?`, []any{id}},
+		{`DELETE FROM extra_availability WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
+		{`DELETE FROM blocked_dates WHERE instructor_id = ? AND date >= ?`, []any{id, today}},
+		{`DELETE FROM waitlist_entries WHERE instructor_id = ?`, []any{id}},
+	} {
+		if _, err := tx.Exec(stmt.sql, stmt.args...); err != nil {
+			return err
+		}
+	}
+	return nil
 }

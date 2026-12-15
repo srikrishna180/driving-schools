@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/srikrishna180/driving-schools/internal/auth"
+	"github.com/srikrishna180/driving-schools/internal/booking"
 	"github.com/srikrishna180/driving-schools/internal/domain"
 )
 
@@ -277,6 +278,77 @@ func (s *Server) handleAppSignOut(w http.ResponseWriter, r *http.Request) {
 		s.sessions.RevokeToken(token)
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"signedOut": true})
+}
+
+// handleAppAccountDelete is "Delete my account" in the app.
+//
+// The owner is refused: their account is the school's, and deleting it
+// would leave a school nobody can run. They transfer ownership on the web
+// first, or ask us to close the school.
+//
+// For anybody else it does what an owner removing them does (off the
+// team, future availability cleared), then removes what is theirs rather
+// than the school's: their password, every session, their calendar feed,
+// and their email address. Their name stays on lessons they already
+// taught, because "who taught this lesson" is the school's record.
+//
+// Somebody who is also a learner at the school keeps their sign-in for
+// that side: only the staff part of them is removed.
+func (s *Server) handleAppAccountDelete(w http.ResponseWriter, r *http.Request) {
+	st := staffFrom(r)
+	if st.IsOwner() {
+		apiFail(w, http.StatusConflict,
+			"You own this school, so your account can't be deleted from the app. Transfer ownership in the web dashboard first, or contact support to close the school.")
+		return
+	}
+
+	var learner int
+	s.db.QueryRow(`SELECT COUNT(*) FROM clients WHERE user_id = ?`, st.ID).Scan(&learner)
+
+	today := domain.TodayIn(s.timezone(), s.now())
+	gone := "deleted-" + st.InstructorID + "@deleted.invalid"
+	err := s.db.Tx(func(tx *sql.Tx) error {
+		if err := deactivateInstructor(tx, st.InstructorID, today); err != nil {
+			return err
+		}
+		for _, stmt := range []struct {
+			sql  string
+			args []any
+		}{
+			{`UPDATE instructors SET email = ? WHERE id = ?`, []any{gone, st.InstructorID}},
+			{`DELETE FROM calendar_feeds WHERE instructor_id = ?`, []any{st.InstructorID}},
+			{`DELETE FROM external_busy WHERE instructor_id = ?`, []any{st.InstructorID}},
+			{`DELETE FROM session WHERE user_id = ?`, []any{st.ID}},
+		} {
+			if _, err := tx.Exec(stmt.sql, stmt.args...); err != nil {
+				return err
+			}
+		}
+		if learner > 0 {
+			return nil
+		}
+		for _, stmt := range []struct {
+			sql  string
+			args []any
+		}{
+			{`DELETE FROM account WHERE user_id = ?`, []any{st.ID}},
+			{`UPDATE user SET email = ?, image = NULL WHERE id = ?`, []any{gone, st.ID}},
+		} {
+			if _, err := tx.Exec(stmt.sql, stmt.args...); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		apiFail(w, http.StatusInternalServerError, "Couldn't delete your account. Try again in a moment.")
+		return
+	}
+
+	booking.Log(s.db, st.TenantID, booking.ActorStaff, st.Name,
+		"staff.account_deleted", "Deleted their own account from the app",
+		"instructor", st.InstructorID, s.now())
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleAppMe(w http.ResponseWriter, r *http.Request) {
@@ -624,6 +696,7 @@ func (s *Server) appAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v1/session", s.handleAppSignOut)
 
 	staff("GET", "/me", s.handleAppMe)
+	staff("DELETE", "/account", s.handleAppAccountDelete)
 	staff("GET", "/today", s.handleAppToday)
 	staff("GET", "/bookings", s.handleAppBookings)
 	staff("GET", "/bookings/{id}", s.handleAppBooking)

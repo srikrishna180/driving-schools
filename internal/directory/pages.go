@@ -73,10 +73,11 @@ var supportHTML = build("Support", `
 <h1>Support</h1>
 
 <h2>I can't sign in</h2>
-<p>Use the email address your school set you up with. If the app says it
-cannot find a driving school for your address, your school's administrator
-needs to tell us which address to expect — that is a one-line change at our
-end, not something you can fix on the phone.</p>
+<p>Use the email address your school set you up with. If the app cannot
+find a driving school for your address, it asks for a school code: your
+school's owner has it, and it is the same for everybody there. If you work
+at two schools with one email address, tap "Not your school?" and enter the
+other school's code.</p>
 
 <h2>I've forgotten my password</h2>
 <p>Passwords are reset from your school's own Kerbway website, not in the
@@ -87,6 +88,10 @@ app. Your school's owner can also send you a reset link.</p>
 revoke the phone's access immediately. Signing out in the app does the same
 thing for that phone.</p>
 
+<h2>Deleting my account</h2>
+<p>In the app, go to Settings and tap Delete account. See the
+<a href="/privacy">privacy policy</a> for what that removes.</p>
+
 <h2>Anything else</h2>
 <p>Email <a href="mailto:support@kerbway.app">support@kerbway.app</a> and
 say which school you are at. We answer on Australian business days.</p>
@@ -94,33 +99,51 @@ say which school you are at. We answer on Australian business days.</p>
 
 var privacyHTML = build("Privacy", `
 <h1>Privacy</h1>
-<p><em>Last updated 14 December 2026.</em></p>
+<p><em>Last updated 16 December 2026.</em></p>
 
 <h2>The short version</h2>
-<p>The app holds no data of its own. It is a window onto your driving
-school's own Kerbway server, which your school runs and controls. We do not
-collect, store or sell what you do in it, and there is no analytics or
-advertising code in the app.</p>
+<p>Kerbway runs each driving school's booking server on the school's behalf.
+The app shows and changes what is on your school's server. We use that data
+only to run the service for your school. We do not sell it, and there is no
+analytics, advertising or tracking code in the app.</p>
 
 <h2>What the app sends, and where</h2>
 <p>When you sign in, the app sends the email address you typed to
 <code>kerbway.app</code> so it can look up which school's server to talk
-to. That lookup is not stored and not logged. Everything after that — your
-password, your lessons, your learners' details — goes directly to your
-school's own server and nowhere else.</p>
+to. That lookup is not stored and not logged. Everything after that goes to
+your school's server, which Kerbway hosts for the school.</p>
 
-<h2>What your school holds</h2>
-<p>Your school's server holds the bookings, learner contact details, prices
-and payments you would expect a booking system to hold, plus a record of
-which staff member changed what. Your school decides how long to keep it and
-who can see it. For a copy of your data, or to have it deleted, ask your
-school — they are the ones who hold it. If you are a learner rather than
-staff, the same applies: contact the school you booked with.</p>
+<h2>What is collected</h2>
+<p>To work, the app uses these, all linked to the person they belong to and
+used only to run the service:</p>
+<ul>
+<li><strong>Staff:</strong> your name, email address and password (stored
+hashed), and a record of what you changed, such as marking a lesson done.</li>
+<li><strong>Learners:</strong> name, email address, phone number and pickup
+address, so staff can find and contact the learner they are teaching.</li>
+</ul>
+<p>None of it is used for tracking or shared with advertisers or data
+brokers.</p>
+
+<h2>Who controls it</h2>
+<p>Your school decides what is kept and who can see it. Kerbway stores it for
+the school. For a copy of your data, ask your school, or write to us at the
+address below. If you are a learner, contact the school you booked with.</p>
+
+<h2>Deleting your account</h2>
+<p>Staff can delete their account in the app, under Settings, Delete
+account. That removes your email address, password and calendar link, and
+signs you out everywhere. Your name stays on lessons you already taught,
+because that is the school's record of who taught them. A school's owner
+cannot delete their account from the app, because the school needs an
+owner. Transfer ownership in the web dashboard first, or write to us to
+close the school.</p>
 
 <h2>What is kept on the phone</h2>
 <p>A sign-in token, in the iOS Keychain, so you are not asked for a password
-every time you open the app. Signing out deletes it and revokes it on the
-server. Deleting the app removes everything the app put on the phone.</p>
+every time you open the app, and the name of your school. Signing out
+deletes the token and revokes it on the server. Deleting the app removes
+everything the app put on the phone.</p>
 
 <h2>Children</h2>
 <p>The app is for driving-school staff and is not directed at children.</p>

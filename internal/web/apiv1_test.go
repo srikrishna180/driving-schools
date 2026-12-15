@@ -1,6 +1,7 @@
 package web
 
 import (
+	"database/sql"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -450,5 +451,74 @@ func TestUsingTheAppPushesItsTokenExpiryOut(t *testing.T) {
 	s.db.QueryRow("SELECT expires_at FROM session WHERE token = ?", token).Scan(&after)
 	if after <= before-60_000 {
 		t.Fatalf("the expiry did not move: %d then %d", before-60_000, after)
+	}
+}
+
+func TestTheOwnerCannotDeleteTheirAccountFromTheApp(t *testing.T) {
+	// The owner's account is the school's. Deleting it from a phone would
+	// leave a school nobody can run.
+	s, h := testServer(t)
+	token := appToken(t, s, "owner@owner.com")
+
+	if w := call(h, "DELETE", "/api/v1/account", token, ""); w.Code != http.StatusConflict {
+		t.Fatalf("deleting the owner returned %d, want 409: %s", w.Code, w.Body.String())
+	}
+	if w := call(h, "GET", "/api/v1/me", token, ""); w.Code != http.StatusOK {
+		t.Fatalf("the owner was signed out by a refused delete: %d", w.Code)
+	}
+}
+
+func TestAnInstructorCanDeleteTheirOwnAccount(t *testing.T) {
+	s, h := testServer(t)
+
+	var instructorID, userID string
+	if err := s.db.QueryRow(`SELECT id, user_id FROM instructors WHERE email = ?`,
+		"inst1@inst1.com").Scan(&instructorID, &userID); err != nil {
+		t.Skipf("no inst1: %v", err)
+	}
+	lesson := seedLesson(t, s, instructorID, "2098-06-03T09:00")
+	token := appToken(t, s, "inst1@inst1.com")
+
+	if w := call(h, "DELETE", "/api/v1/account", token, ""); w.Code != http.StatusNoContent {
+		t.Fatalf("delete returned %d: %s", w.Code, w.Body.String())
+	}
+
+	// Signed out everywhere, and the password no longer works.
+	if w := call(h, "GET", "/api/v1/me", token, ""); w.Code != http.StatusUnauthorized {
+		t.Errorf("the token still works after deleting the account: %d", w.Code)
+	}
+	if w := call(h, "POST", "/api/v1/session", "",
+		`{"email":"inst1@inst1.com","password":"123"}`); w.Code == http.StatusOK {
+		t.Error("the old address and password still sign in")
+	}
+
+	var deactivated sql.NullString
+	var staffEmail, userEmail string
+	s.db.QueryRow(`SELECT deactivated_at, email FROM instructors WHERE id = ?`, instructorID).
+		Scan(&deactivated, &staffEmail)
+	s.db.QueryRow(`SELECT email FROM user WHERE id = ?`, userID).Scan(&userEmail)
+	if !deactivated.Valid {
+		t.Error("the instructor is still on the team")
+	}
+	if strings.Contains(staffEmail, "inst1") || strings.Contains(userEmail, "inst1") {
+		t.Errorf("the email address was kept: %q / %q", staffEmail, userEmail)
+	}
+	var credentials int
+	s.db.QueryRow(`SELECT COUNT(*) FROM account WHERE user_id = ?`, userID).Scan(&credentials)
+	if credentials != 0 {
+		t.Error("the password row was kept")
+	}
+
+	// The school's record of the lesson is not theirs to delete.
+	var still int
+	s.db.QueryRow(`SELECT COUNT(*) FROM bookings WHERE id = ?`, lesson).Scan(&still)
+	if still != 1 {
+		t.Error("deleting an account deleted a booking")
+	}
+
+	var logged int
+	s.db.QueryRow(`SELECT COUNT(*) FROM activity_log WHERE action = 'staff.account_deleted'`).Scan(&logged)
+	if logged != 1 {
+		t.Error("the owner is not told somebody deleted their account")
 	}
 }
