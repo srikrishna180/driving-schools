@@ -42,6 +42,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /privacy", page(privacyHTML))
 	mux.HandleFunc("GET /support", page(supportHTML))
 	mux.HandleFunc("GET /{$}", page(indexHTML))
+	mux.Handle("GET /static/", staticFiles())
 	return s.logging(mux)
 }
 
