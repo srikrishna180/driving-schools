@@ -27,11 +27,6 @@ const pageShell = `<!DOCTYPE html>
   @media (prefers-color-scheme: dark) { a { color: #fbbf24; } }
   footer { margin-top: 4rem; font-size: 0.9rem; opacity: 0.7; }
   code { font-size: 0.9em; }
-  .lead { font-size: 1.2rem; }
-  li { margin: 0.35rem 0; }
-  .button { display: inline-block; padding: 0.7rem 1.2rem; border-radius: 0.5rem;
-    background: #b45309; color: #fff; text-decoration: none; font-weight: 600; }
-  @media (prefers-color-scheme: dark) { .button { background: #fbbf24; color: #111; } }
 </style>
 </head>
 <body>
@@ -58,90 +53,193 @@ func replace(s, old, new string) string {
 	return s
 }
 
-var indexHTML = build("Kerbway", `
-<h1>Kerbway</h1>
-<p class="lead">Everything a driving school runs on, in one place: a website
-with online booking for your learners, and a web app and iPhone app for you
-and your instructors.</p>
+var indexHTML = `<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kerbway — booking and management for driving schools</title>
+<meta name="description" content="Website, online booking, and a web and iPhone app for driving schools.">
+<style>
+  *{box-sizing:border-box}
+  :root{--brand:#b45309;--brand2:#f59e0b;--ink:#1c1917;--muted:#78716c;--line:#e7e5e4;--soft:#fffbeb;--bg:#fff}
+  body{margin:0;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  a{color:inherit}
+  .wrap{max-width:72rem;margin:0 auto;padding:0 1.25rem}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 0}
+  .logo{font-weight:800;font-size:1.35rem;letter-spacing:-.02em;text-decoration:none;display:flex;align-items:center;gap:.5rem}
+  .logo i{width:1.6rem;height:1.6rem;border-radius:.45rem;background:linear-gradient(135deg,var(--brand2),var(--brand));display:inline-block}
+  .btn{display:inline-block;padding:.8rem 1.35rem;border-radius:999px;background:var(--brand);color:#fff;text-decoration:none;font-weight:650}
+  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+  .btn.sm{padding:.55rem 1rem;font-size:.95rem}
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:2rem;align-items:center;padding:3rem 0 4rem}
+  h1{font-size:clamp(2.4rem,5.5vw,4rem);line-height:1.03;letter-spacing:-.035em;margin:0 0 1.1rem}
+  h1 em{font-style:normal;color:var(--brand)}
+  .sub{font-size:1.25rem;color:var(--muted);margin:0 0 1.8rem;max-width:30rem}
+  .ctas{display:flex;gap:.75rem;flex-wrap:wrap}
+  .phones{position:relative;height:34rem}
+  .phones img{position:absolute;width:15.5rem;border-radius:2.2rem;box-shadow:0 30px 60px -20px rgba(28,25,23,.45);border:6px solid #1c1917;background:#1c1917}
+  .phones img:first-child{left:8%;top:0;z-index:2}
+  .phones img:last-child{right:4%;top:3.5rem;transform:rotate(4deg)}
+  .glow{position:absolute;inset:10% 0 0 10%;background:radial-gradient(closest-side,#fde68a,transparent);z-index:0}
+  .pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 5rem}
+  .pillar{border-radius:1.25rem;padding:1.6rem;background:var(--soft);border:1px solid #fde68a}
+  .pillar svg{width:2.2rem;height:2.2rem;stroke:var(--brand)}
+  .pillar h3{margin:.8rem 0 .25rem;font-size:1.25rem}
+  .pillar p{margin:0;color:var(--muted)}
+  section{margin:0 0 5rem}
+  .eyebrow{color:var(--brand);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem;margin:0 0 .4rem}
+  h2{font-size:clamp(1.8rem,3.5vw,2.5rem);letter-spacing:-.03em;line-height:1.1;margin:0 0 1.75rem}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+  .grid.three{grid-template-columns:repeat(3,1fr)}
+  .card{border:1px solid var(--line);border-radius:1rem;padding:1.25rem;transition:transform .15s,box-shadow .15s}
+  .card:hover{transform:translateY(-2px);box-shadow:0 12px 30px -18px rgba(28,25,23,.35)}
+  svg{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .card svg{width:1.9rem;height:1.9rem;stroke:var(--brand);background:var(--soft);padding:.35rem;border-radius:.6rem;box-sizing:content-box}
+  .card h3{margin:.8rem 0 .15rem;font-size:1.05rem}
+  .card p{margin:0;color:var(--muted);font-size:.95rem}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
+  .browser{border-radius:1rem;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 60px -30px rgba(28,25,23,.4);background:#fff}
+  .bar{display:flex;gap:.35rem;padding:.7rem .9rem;background:#f5f5f4;border-bottom:1px solid var(--line)}
+  .bar b{width:.65rem;height:.65rem;border-radius:50%;background:#d6d3d1}
+  .site{padding:1.4rem}
+  .site .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.3rem}
+  .site .lg{width:5.5rem;height:.9rem;border-radius:.3rem;background:var(--c,var(--brand))}
+  .site .bk{width:4.5rem;height:1.6rem;border-radius:999px;background:var(--c,var(--brand))}
+  .site .h{height:1.3rem;width:75%;border-radius:.35rem;background:#292524;margin-bottom:.6rem}
+  .site .l{height:.6rem;width:90%;border-radius:.3rem;background:#e7e5e4;margin-bottom:.45rem}
+  .site .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:1.2rem}
+  .site .tiles div{height:4.2rem;border-radius:.6rem;background:color-mix(in srgb,var(--c,var(--brand)) 16%,#fff)}
+  .swatches{display:flex;gap:.6rem;margin-top:1.25rem}
+  .swatches button{width:2rem;height:2rem;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}
+  .swatches button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
+  .ticks{list-style:none;padding:0;margin:0;display:grid;gap:.7rem}
+  .ticks li{display:flex;gap:.6rem;align-items:center;font-weight:550}
+  .ticks li:before{content:"";width:1.35rem;height:1.35rem;flex:none;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center/70% no-repeat}
+  .app img{width:16rem;border-radius:2.2rem;border:6px solid #1c1917;box-shadow:0 30px 60px -20px rgba(28,25,23,.45);display:block;margin:0 auto}
+  .cta{border-radius:1.5rem;padding:3.5rem 2rem;text-align:center;color:#fff;background:linear-gradient(135deg,#92400e,var(--brand) 55%,var(--brand2))}
+  .cta h2{margin-bottom:.6rem}
+  .cta p{margin:0 0 1.6rem;opacity:.9;font-size:1.15rem}
+  .cta .btn{background:#fff;color:var(--brand)}
+  footer{padding:2rem 0 3rem;color:var(--muted);font-size:.9rem;display:flex;gap:1.25rem;flex-wrap:wrap}
+  footer a{text-decoration:none}
+  @media (max-width:900px){
+    .hero,.split{grid-template-columns:1fr}
+    .phones{height:27rem;max-width:26rem;margin:0 auto;width:100%}
+    .phones img{width:12rem}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .grid.three,.pillars{grid-template-columns:1fr}
+    .split .browser{order:2}
+  }
+  @media (max-width:420px){.grid{grid-template-columns:1fr 1fr}.card{padding:1rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a class="logo" href="/"><i></i>Kerbway</a>
+  <a class="btn sm" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
+</nav>
 
-<p>Every school gets the same complete system. What changes is the shop
-window: your name, your logo, your colours, your photos and your words.</p>
+<header class="hero">
+  <div>
+    <h1>Run your driving school <em>from one place.</em></h1>
+    <p class="sub">Your website, online booking and a staff app. Ready to go, in your colours.</p>
+    <div class="ctas">
+      <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Book a walkthrough</a>
+      <a class="btn ghost" href="#features">See what's included</a>
+    </div>
+  </div>
+  <div class="phones">
+    <div class="glow"></div>
+    <img src="/static/1-today.jpg" alt="Kerbway app: today's lessons">
+    <img src="/static/3-lesson.jpg" alt="Kerbway app: a lesson with pick-up address">
+  </div>
+</header>
 
-<p><a class="button" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Talk to us about your school</a></p>
+<div class="pillars">
+  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-5 2-5 5 0 1-1 2-2 2 2 2 7 2 8-1 .5-1.5.5-3-1-4"/></svg><h3>Your website</h3><p>Your brand, your words, your domain</p></div>
+  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><h3>Online booking</h3><p>Learners book and pay any time</p></div>
+  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><h3>Web + iPhone app</h3><p>For owners and instructors</p></div>
+</div>
 
-<h2>Your website, your way</h2>
-<p>A fast, mobile-friendly website on your own domain, written and laid out
-for your school. You choose what it says and how it looks; the booking
-system underneath is the same one every Kerbway school uses.</p>
-<ul>
-  <li>Home page, lessons and packages, instructors, reviews, the suburbs you
-      cover, videos, contact form, terms and privacy</li>
-  <li>Your branding, photos, opening hours and testimonials</li>
-  <li>Built for search: proper page titles, a sitemap and Google-friendly
-      structure, so learners nearby can find you</li>
-  <li>Optional analytics, only after the visitor agrees to it</li>
-</ul>
+<section class="split">
+  <div class="browser" id="demo">
+    <div class="bar"><b></b><b></b><b></b></div>
+    <div class="site">
+      <div class="hd"><div class="lg"></div><div class="bk"></div></div>
+      <div class="h"></div><div class="l"></div><div class="l" style="width:70%"></div>
+      <div class="tiles"><div></div><div></div><div></div></div>
+    </div>
+  </div>
+  <div>
+    <p class="eyebrow">Same system, your look</p>
+    <h2>Every school gets everything. Only the shop window changes.</h2>
+    <ul class="ticks">
+      <li>Logo, colours and photos</li>
+      <li>Your lessons, prices and suburbs</li>
+      <li>Instructors, reviews and videos</li>
+      <li>Found on Google</li>
+    </ul>
+    <div class="swatches" role="group" aria-label="Try a colour">
+      <button style="background:#b45309" aria-pressed="true" data-c="#b45309" aria-label="Amber"></button>
+      <button style="background:#2563eb" aria-pressed="false" data-c="#2563eb" aria-label="Blue"></button>
+      <button style="background:#16a34a" aria-pressed="false" data-c="#16a34a" aria-label="Green"></button>
+      <button style="background:#db2777" aria-pressed="false" data-c="#db2777" aria-label="Pink"></button>
+      <button style="background:#7c3aed" aria-pressed="false" data-c="#7c3aed" aria-label="Purple"></button>
+    </div>
+  </div>
+</section>
 
-<h2>Online booking for learners</h2>
-<ul>
-  <li>Learners pick a lesson, an instructor, automatic or manual, and a
-      time that is genuinely free, then pay online</li>
-  <li>Card, Apple Pay and Google Pay through Stripe, paid straight to your
-      own Stripe account</li>
-  <li>Lesson packages and bundles, with credit that learners spend on future
-      lessons</li>
-  <li>Book as a guest or with an account; sign in with email or Google</li>
-  <li>Learners reschedule or cancel themselves, within the rules you set</li>
-  <li>A waitlist for days that are full</li>
-  <li>Receipts, booking history and logbook hours in their account</li>
-  <li>Email confirmations and a reminder the day before every lesson</li>
-</ul>
+<section id="features">
+  <p class="eyebrow">For learners</p>
+  <h2>Booking that runs itself</h2>
+  <div class="grid"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Book online</h3><p>Real free times, 24/7</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><h3>Pay online</h3><p>Card, Apple Pay, Google Pay</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><h3>Packages</h3><p>Bundles and lesson credit</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><h3>Self-service</h3><p>Reschedule or cancel</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg><h3>Waitlist</h3><p>For days that are full</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><h3>Reminders</h3><p>Email the day before</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7z"/><path d="M11 11h6M11 15h6"/></svg><h3>Logbook</h3><p>Hours, receipts, history</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg><h3>Easy sign-in</h3><p>Guest, email or Google</p></div></div>
+</section>
 
-<h2>Running the school</h2>
-<ul>
-  <li><strong>Dashboard</strong>: today's lessons, the week ahead and what
-      needs attention</li>
-  <li><strong>Diary and availability</strong>: each instructor's weekly hours,
-      extra days, days off and travel buffer between lessons</li>
-  <li><strong>Calendar sync</strong>: lessons appear in Google, Apple or
-      Outlook calendars, and busy times from a personal calendar block
-      bookings automatically</li>
-  <li><strong>Bookings</strong>: book a lesson for a learner over the phone,
-      add notes, mark lessons done or as a no-show, and refund when needed</li>
-  <li><strong>Your rules</strong>: notice periods, how far ahead learners can
-      book, cancellation fees and tiers, and your time zone</li>
-  <li><strong>Lessons and prices</strong>: edit your lesson types, durations,
-      packages and prices yourself</li>
-  <li><strong>Learners</strong>: contact details, credit balances, lessons taken
-      and lessons coming up</li>
-  <li><strong>Staff</strong>: add instructors, choose who is an owner, and
-      remove access when someone leaves</li>
-  <li><strong>Insights</strong>: the handful of figures that tell you how
-      the business is going, including what each instructor brings in</li>
-  <li><strong>Activity log</strong>: who changed what, and when</li>
-</ul>
+<section>
+  <p class="eyebrow">For you</p>
+  <h2>Everything to run the school</h2>
+  <div class="grid three"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Availability</h3><p>Hours, days off, buffers</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11A8 8 0 0 0 6 6L4 8M4 13a8 8 0 0 0 14 5l2-2"/><path d="M4 4v4h4M20 20v-4h-4"/></svg><h3>Calendar sync</h3><p>Google, Apple, Outlook</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><h3>Your rules</h3><p>Notice, cancellations, fees</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><h3>Learners</h3><p>Details, credit, lessons</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><h3>Insights</h3><p>How the business is going</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h3>Staff access</h3><p>Owners and instructors</p></div></div>
+</section>
 
-<h2>Web app and iPhone app</h2>
-<p>Owners and instructors can do their work from any browser, or from the
-Kerbway iPhone app: today's lessons, the week ahead, learner details with
-one tap to call or open the pick-up address in Maps, and recording what
-happened in each lesson. The app is for school staff, not learners, and your
-school creates each account.</p>
+<section class="split app">
+  <div>
+    <p class="eyebrow">In the car</p>
+    <h2>Your day, on your phone</h2>
+    <ul class="ticks">
+      <li>Today's lessons at a glance</li>
+      <li>Tap to call or navigate</li>
+      <li>Mark done or no-show</li>
+      <li>Same on the web</li>
+    </ul>
+  </div>
+  <img src="/static/4-learners.jpg" alt="Kerbway app: learners list">
+</section>
 
-<h2>Looked after for you</h2>
-<ul>
-  <li>Hosting, security updates and your domain's certificate are handled
-      for you</li>
-  <li>Each school runs on its own separate system with its own data</li>
-  <li>New features reach every school, without anyone having to do
-      anything</li>
-</ul>
+<section class="cta">
+  <h2>See it with your school's name on it</h2>
+  <p>A quick walkthrough. No obligation.</p>
+  <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
+</section>
 
-<h2>Get started</h2>
-<p>Tell us about your school and we will show you around. Email
-<a href="mailto:support@kerbway.app">support@kerbway.app</a>.</p>
-<p>Already a Kerbway school and need help? See <a href="/support">Support</a>.</p>
-`)
+<footer>
+  <span>© Kerbway</span>
+  <a href="/support">Support</a>
+  <a href="/privacy">Privacy</a>
+  <a href="mailto:support@kerbway.app">support@kerbway.app</a>
+</footer>
+</div>
+<script>
+  document.querySelectorAll('.swatches button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.getElementById('demo').style.setProperty('--c', b.dataset.c);
+      document.querySelectorAll('.swatches button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+    });
+  });
+</script>
+</body>
+</html>`
 
 var supportHTML = build("Support", `
 <h1>Support</h1>
