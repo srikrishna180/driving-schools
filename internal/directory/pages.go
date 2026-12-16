@@ -127,8 +127,8 @@ var indexHTML = `<!DOCTYPE html>
     .hero,.split{grid-template-columns:1fr}
     .phones{height:27rem;max-width:26rem;margin:0 auto;width:100%}
     .phones img{width:12rem}
-    .grid{grid-template-columns:repeat(2,1fr)}
-    .grid.three,.pillars{grid-template-columns:1fr}
+    .grid,.grid.three{grid-template-columns:repeat(2,1fr)}
+    .pillars{grid-template-columns:1fr}
     .split .browser{order:2}
   }
   @media (max-width:420px){.grid{grid-template-columns:1fr 1fr}.card{padding:1rem}}
@@ -159,7 +159,7 @@ var indexHTML = `<!DOCTYPE html>
 
 <div class="pillars">
   <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-5 2-5 5 0 1-1 2-2 2 2 2 7 2 8-1 .5-1.5.5-3-1-4"/></svg><h3>Your website</h3><p>Your brand, your words, your domain</p></div>
-  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><h3>Online booking</h3><p>Learners book and pay any time</p></div>
+  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><h3>Online booking</h3><p>Learners book any time</p></div>
   <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><h3>Web + iPhone app</h3><p>For owners and instructors</p></div>
 </div>
 
@@ -194,7 +194,7 @@ var indexHTML = `<!DOCTYPE html>
 <section id="features">
   <p class="eyebrow">For learners</p>
   <h2>Booking that runs itself</h2>
-  <div class="grid"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Book online</h3><p>Real free times, 24/7</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg><h3>Pay online</h3><p>Card, Apple Pay, Google Pay</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><h3>Packages</h3><p>Bundles and lesson credit</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><h3>Self-service</h3><p>Reschedule or cancel</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg><h3>Waitlist</h3><p>For days that are full</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><h3>Reminders</h3><p>Email the day before</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7z"/><path d="M11 11h6M11 15h6"/></svg><h3>Logbook</h3><p>Hours, receipts, history</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg><h3>Easy sign-in</h3><p>Guest, email or Google</p></div></div>
+  <div class="grid three"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Book online</h3><p>Real free times, 24/7</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><h3>Packages</h3><p>Bundles and lesson credit</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><h3>Self-service</h3><p>Reschedule or cancel</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><h3>Reminders</h3><p>Email the day before</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7z"/><path d="M11 11h6M11 15h6"/></svg><h3>Logbook</h3><p>Hours, receipts, history</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg><h3>Auto or manual</h3><p>Learners choose the car</p></div></div>
 </section>
 
 <section>
