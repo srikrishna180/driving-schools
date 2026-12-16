@@ -58,177 +58,191 @@ var indexHTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kerbway — booking and management for driving schools</title>
+<title>Kerbway — website, booking and staff app for driving schools</title>
 <meta name="description" content="Website, online booking, and a web and iPhone app for driving schools.">
 <style>
   *{box-sizing:border-box}
-  :root{--brand:#b45309;--brand2:#f59e0b;--ink:#1c1917;--muted:#78716c;--line:#e7e5e4;--soft:#fffbeb;--bg:#fff}
-  body{margin:0;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+  :root{--l:#ffd400;--ink:#111214;--road:#17181b;--road2:#222327;--paper:#f6f4ef;--muted:#6b6a66;--rule:#d9d5cc}
+  body{margin:0;font:17px/1.5 "Helvetica Neue",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--paper)}
   a{color:inherit}
-  .wrap{max-width:72rem;margin:0 auto;padding:0 1.25rem}
-  nav{display:flex;align-items:center;justify-content:space-between;padding:1.1rem 0}
-  .logo{font-weight:800;font-size:1.35rem;letter-spacing:-.02em;text-decoration:none;display:flex;align-items:center;gap:.5rem}
-  .logo i{width:1.6rem;height:1.6rem;border-radius:.45rem;background:linear-gradient(135deg,var(--brand2),var(--brand));display:inline-block}
-  .btn{display:inline-block;padding:.8rem 1.35rem;border-radius:999px;background:var(--brand);color:#fff;text-decoration:none;font-weight:650}
-  .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
-  .btn.sm{padding:.55rem 1rem;font-size:.95rem}
-  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:2rem;align-items:center;padding:3rem 0 4rem}
-  h1{font-size:clamp(2.4rem,5.5vw,4rem);line-height:1.03;letter-spacing:-.035em;margin:0 0 1.1rem}
-  h1 em{font-style:normal;color:var(--brand)}
-  .sub{font-size:1.25rem;color:var(--muted);margin:0 0 1.8rem;max-width:30rem}
-  .ctas{display:flex;gap:.75rem;flex-wrap:wrap}
-  .phones{position:relative;height:34rem}
-  .phones img{position:absolute;width:15.5rem;border-radius:2.2rem;box-shadow:0 30px 60px -20px rgba(28,25,23,.45);border:6px solid #1c1917;background:#1c1917}
-  .phones img:first-child{left:8%;top:0;z-index:2}
-  .phones img:last-child{right:4%;top:3.5rem;transform:rotate(4deg)}
-  .glow{position:absolute;inset:10% 0 0 10%;background:radial-gradient(closest-side,#fde68a,transparent);z-index:0}
-  .pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin:0 0 5rem}
-  .pillar{border-radius:1.25rem;padding:1.6rem;background:var(--soft);border:1px solid #fde68a}
-  .pillar svg{width:2.2rem;height:2.2rem;stroke:var(--brand)}
-  .pillar h3{margin:.8rem 0 .25rem;font-size:1.25rem}
-  .pillar p{margin:0;color:var(--muted)}
-  section{margin:0 0 5rem}
-  .eyebrow{color:var(--brand);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:.8rem;margin:0 0 .4rem}
-  h2{font-size:clamp(1.8rem,3.5vw,2.5rem);letter-spacing:-.03em;line-height:1.1;margin:0 0 1.75rem}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
-  .grid.three{grid-template-columns:repeat(3,1fr)}
-  .card{border:1px solid var(--line);border-radius:1rem;padding:1.25rem;transition:transform .15s,box-shadow .15s}
-  .card:hover{transform:translateY(-2px);box-shadow:0 12px 30px -18px rgba(28,25,23,.35)}
-  svg{fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  .card svg{width:1.9rem;height:1.9rem;stroke:var(--brand);background:var(--soft);padding:.35rem;border-radius:.6rem;box-sizing:content-box}
-  .card h3{margin:.8rem 0 .15rem;font-size:1.05rem}
-  .card p{margin:0;color:var(--muted);font-size:.95rem}
-  .split{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
-  .browser{border-radius:1rem;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 60px -30px rgba(28,25,23,.4);background:#fff}
-  .bar{display:flex;gap:.35rem;padding:.7rem .9rem;background:#f5f5f4;border-bottom:1px solid var(--line)}
-  .bar b{width:.65rem;height:.65rem;border-radius:50%;background:#d6d3d1}
+  .wrap{max-width:70rem;margin:0 auto;padding:0 1.5rem}
+  .mark{display:inline-grid;place-items:center;width:1.9rem;height:1.9rem;background:var(--l);color:var(--ink);font-weight:900;font-size:1.15rem;border-radius:.2rem;line-height:1}
+  .btn{display:inline-block;padding:.95rem 1.4rem;background:var(--l);color:var(--ink);text-decoration:none;font-weight:700;border-radius:.2rem}
+  .btn:hover{background:#fff}
+  .link{font-weight:600;text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:1px}
+
+  /* road */
+  .road{background:var(--road);color:#f2f1ee;position:relative;overflow:hidden}
+  .road:before{content:"";position:absolute;top:0;bottom:0;left:50%;width:6px;margin-left:-3px;
+    background:repeating-linear-gradient(to bottom,var(--l) 0 46px,transparent 46px 92px);opacity:.14}
+  nav{display:flex;align-items:center;justify-content:space-between;padding:1.4rem 0;position:relative}
+  .brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-weight:800;font-size:1.3rem;letter-spacing:-.02em}
+  nav .link{font-size:.95rem}
+  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:end;padding:3.5rem 0 0;position:relative}
+  .kicker{font-size:.95rem;color:#b9b7b1;margin:0 0 1.2rem}
+  h1{font-size:clamp(2.7rem,6vw,4.6rem);line-height:.98;letter-spacing:-.045em;font-weight:800;margin:0 0 1.5rem}
+  h1 span{background:linear-gradient(transparent 62%,rgba(255,212,0,.85) 62%);padding:0 .08em}
+  .lede{font-size:1.2rem;color:#cfcdc7;max-width:31rem;margin:0 0 2rem}
+  .ctas{display:flex;gap:1.5rem;align-items:center;flex-wrap:wrap;padding-bottom:4.5rem}
+  .phone{width:17rem;border-radius:2.4rem;border:7px solid #000;display:block;margin:0 auto -6rem;box-shadow:0 40px 80px -30px #000}
+  .kerb{height:14px;background:repeating-linear-gradient(-45deg,var(--l) 0 14px,var(--ink) 14px 28px)}
+
+  /* three things */
+  .three{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid var(--ink);margin:7rem 0 6rem}
+  .three div{padding:1.4rem 1.5rem 0 0}
+  .three div+div{padding-left:1.5rem;border-left:1px solid var(--rule)}
+  .n{font-size:.85rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+  .three h3{font-size:1.5rem;letter-spacing:-.02em;margin:.4rem 0 .3rem}
+  .three p{margin:0;color:var(--muted)}
+
+  h2{font-size:clamp(2rem,4vw,3rem);line-height:1.02;letter-spacing:-.04em;margin:0 0 1rem;font-weight:800}
+  .intro{color:var(--muted);font-size:1.1rem;max-width:28rem;margin:0}
+  section{margin:0 0 7rem}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center}
+
+  /* website mock */
+  .browser{background:#fff;border:1px solid var(--rule);box-shadow:0 30px 60px -35px rgba(0,0,0,.35)}
+  .bar{display:flex;gap:.35rem;padding:.65rem .8rem;border-bottom:1px solid var(--rule)}
+  .bar b{width:.6rem;height:.6rem;border-radius:50%;background:#dcd8cf}
+  .bar i{margin-left:.8rem;font:500 .75rem/1 ui-monospace,Menlo,monospace;color:var(--muted);font-style:normal;align-self:center}
   .site{padding:1.4rem}
-  .site .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.3rem}
-  .site .lg{width:5.5rem;height:.9rem;border-radius:.3rem;background:var(--c,var(--brand))}
-  .site .bk{width:4.5rem;height:1.6rem;border-radius:999px;background:var(--c,var(--brand))}
-  .site .h{height:1.3rem;width:75%;border-radius:.35rem;background:#292524;margin-bottom:.6rem}
-  .site .l{height:.6rem;width:90%;border-radius:.3rem;background:#e7e5e4;margin-bottom:.45rem}
-  .site .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:1.2rem}
-  .site .tiles div{height:4.2rem;border-radius:.6rem;background:color-mix(in srgb,var(--c,var(--brand)) 16%,#fff)}
-  .swatches{display:flex;gap:.6rem;margin-top:1.25rem}
-  .swatches button{width:2rem;height:2rem;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line);cursor:pointer}
-  .swatches button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
-  .ticks{list-style:none;padding:0;margin:0;display:grid;gap:.7rem}
-  .ticks li{display:flex;gap:.6rem;align-items:center;font-weight:550}
-  .ticks li:before{content:"";width:1.35rem;height:1.35rem;flex:none;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 12 4 4 8-8'/%3E%3C/svg%3E") center/70% no-repeat}
-  .app img{width:16rem;border-radius:2.2rem;border:6px solid #1c1917;box-shadow:0 30px 60px -20px rgba(28,25,23,.45);display:block;margin:0 auto}
-  .cta{border-radius:1.5rem;padding:3.5rem 2rem;text-align:center;color:#fff;background:linear-gradient(135deg,#92400e,var(--brand) 55%,var(--brand2))}
-  .cta h2{margin-bottom:.6rem}
-  .cta p{margin:0 0 1.6rem;opacity:.9;font-size:1.15rem}
-  .cta .btn{background:#fff;color:var(--brand)}
-  footer{padding:2rem 0 3rem;color:var(--muted);font-size:.9rem;display:flex;gap:1.25rem;flex-wrap:wrap}
+  .site .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.4rem}
+  .site .lg{width:5rem;height:.85rem;background:var(--c,#1f6feb)}
+  .site .bk{width:4.5rem;height:1.6rem;background:var(--c,#1f6feb)}
+  .site .h{height:1.2rem;width:72%;background:var(--ink);margin-bottom:.6rem}
+  .site .l{height:.55rem;width:88%;background:#ebe8e1;margin-bottom:.45rem}
+  .site .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin-top:1.3rem}
+  .site .tiles div{height:4rem;background:color-mix(in srgb,var(--c,#1f6feb) 14%,#fff)}
+  .swatches{display:flex;gap:.5rem;margin-top:1.5rem;align-items:center}
+  .swatches span{font-size:.9rem;color:var(--muted);margin-right:.3rem}
+  .swatches button{width:1.6rem;height:1.6rem;border:0;cursor:pointer;outline-offset:3px}
+  .swatches button[aria-pressed=true]{outline:2px solid var(--ink)}
+  .plain{list-style:none;padding:0;margin:1.5rem 0 0}
+  .plain li{padding:.55rem 0;border-top:1px solid var(--rule);font-weight:550}
+
+  /* spec lists */
+  .specs{display:grid;grid-template-columns:1fr 1fr;gap:4rem}
+  .specs h3{font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;margin:0 0 .6rem;padding-bottom:.6rem;border-bottom:2px solid var(--ink)}
+  .specs ul{list-style:none;padding:0;margin:0}
+  .specs li{display:flex;justify-content:space-between;gap:1rem;padding:.85rem 0;border-bottom:1px solid var(--rule)}
+  .specs li span{color:var(--muted);text-align:right}
+
+  .app .phone{margin:0 auto}
+  .cta{background:var(--l);padding:4rem 2.5rem;display:flex;justify-content:space-between;align-items:center;gap:2rem;flex-wrap:wrap}
+  .cta h2{margin:0;max-width:30rem}
+  .cta .btn{background:var(--ink);color:#fff}
+  .cta .btn:hover{background:#000}
+  footer{padding:2.5rem 0 3.5rem;color:var(--muted);font-size:.9rem;display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center}
   footer a{text-decoration:none}
-  @media (max-width:900px){
-    .hero,.split{grid-template-columns:1fr}
-    .phones{height:27rem;max-width:26rem;margin:0 auto;width:100%}
-    .phones img{width:12rem}
-    .grid,.grid.three{grid-template-columns:repeat(2,1fr)}
-    .pillars{grid-template-columns:1fr}
+
+  @media (max-width:860px){
+    .hero,.split,.specs{grid-template-columns:1fr}
+    .hero{gap:2.5rem}
+    .road:before{display:none}
+    .ctas{padding-bottom:0}
+    .phone{width:14rem}
+    .three{grid-template-columns:1fr}
+    .three div+div{padding-left:0;border-left:0;border-top:1px solid var(--rule)}
+    .three div{padding-bottom:1.2rem}
     .split .browser{order:2}
+    .specs{gap:3rem}
+    .specs li{flex-direction:column;gap:.1rem}
+    .specs li span{text-align:left}
   }
-  @media (max-width:420px){.grid{grid-template-columns:1fr 1fr}.card{padding:1rem}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<nav>
-  <a class="logo" href="/"><i></i>Kerbway</a>
-  <a class="btn sm" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
-</nav>
-
-<header class="hero">
-  <div>
-    <h1>Run your driving school <em>from one place.</em></h1>
-    <p class="sub">Your website, online booking and a staff app. Ready to go, in your colours.</p>
-    <div class="ctas">
-      <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Book a walkthrough</a>
-      <a class="btn ghost" href="#features">See what's included</a>
-    </div>
+<div class="road">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="/"><span class="mark">K</span>Kerbway</a>
+      <a class="link" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
+    </nav>
+    <header class="hero">
+      <div>
+        <p class="kicker">For driving schools in Australia</p>
+        <h1>The whole school, <span>in one system.</span></h1>
+        <p class="lede">A website with online booking for your learners. A web and iPhone app for you and your instructors.</p>
+        <div class="ctas">
+          <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Book a walkthrough</a>
+          <a class="link" href="#included">What's included</a>
+        </div>
+      </div>
+      <img class="phone" src="/static/1-today.jpg" alt="Kerbway app showing today's lessons">
+    </header>
   </div>
-  <div class="phones">
-    <div class="glow"></div>
-    <img src="/static/1-today.jpg" alt="Kerbway app: today's lessons">
-    <img src="/static/3-lesson.jpg" alt="Kerbway app: a lesson with pick-up address">
-  </div>
-</header>
-
-<div class="pillars">
-  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-5 2-5 5 0 1-1 2-2 2 2 2 7 2 8-1 .5-1.5.5-3-1-4"/></svg><h3>Your website</h3><p>Your brand, your words, your domain</p></div>
-  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><h3>Online booking</h3><p>Learners book any time</p></div>
-  <div class="pillar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg><h3>Web + iPhone app</h3><p>For owners and instructors</p></div>
+  <div class="kerb"></div>
 </div>
 
-<section class="split">
-  <div class="browser" id="demo">
-    <div class="bar"><b></b><b></b><b></b></div>
-    <div class="site">
-      <div class="hd"><div class="lg"></div><div class="bk"></div></div>
-      <div class="h"></div><div class="l"></div><div class="l" style="width:70%"></div>
-      <div class="tiles"><div></div><div></div><div></div></div>
+<div class="wrap">
+  <div class="three">
+    <div><span class="n">01</span><h3>Your website</h3><p>Your name, colours and domain.</p></div>
+    <div><span class="n">02</span><h3>Online booking</h3><p>Learners book any time.</p></div>
+    <div><span class="n">03</span><h3>Staff app</h3><p>Web and iPhone, same features.</p></div>
+  </div>
+
+  <section class="split">
+    <div class="browser" id="demo">
+      <div class="bar"><b></b><b></b><b></b><i>yourdrivingschool.com.au</i></div>
+      <div class="site">
+        <div class="hd"><div class="lg"></div><div class="bk"></div></div>
+        <div class="h"></div><div class="l"></div><div class="l" style="width:66%"></div>
+        <div class="tiles"><div></div><div></div><div></div></div>
+      </div>
     </div>
-  </div>
-  <div>
-    <p class="eyebrow">Same system, your look</p>
-    <h2>Every school gets everything. Only the shop window changes.</h2>
-    <ul class="ticks">
-      <li>Logo, colours and photos</li>
-      <li>Your lessons, prices and suburbs</li>
-      <li>Instructors, reviews and videos</li>
-      <li>Found on Google</li>
-    </ul>
-    <div class="swatches" role="group" aria-label="Try a colour">
-      <button style="background:#b45309" aria-pressed="true" data-c="#b45309" aria-label="Amber"></button>
-      <button style="background:#2563eb" aria-pressed="false" data-c="#2563eb" aria-label="Blue"></button>
-      <button style="background:#16a34a" aria-pressed="false" data-c="#16a34a" aria-label="Green"></button>
-      <button style="background:#db2777" aria-pressed="false" data-c="#db2777" aria-label="Pink"></button>
-      <button style="background:#7c3aed" aria-pressed="false" data-c="#7c3aed" aria-label="Purple"></button>
+    <div>
+      <h2>Same system. Your look.</h2>
+      <p class="intro">Every school gets every feature. The website is made to match yours.</p>
+      <ul class="plain">
+        <li>Logo, colours and photos</li>
+        <li>Lessons, prices and suburbs</li>
+        <li>Instructors and reviews</li>
+        <li>Set up to be found on Google</li>
+      </ul>
+      <div class="swatches" role="group" aria-label="Try a colour">
+        <span>Try it</span>
+        <button style="background:#1f6feb" aria-pressed="true" data-c="#1f6feb" aria-label="Blue"></button>
+        <button style="background:#d1342f" aria-pressed="false" data-c="#d1342f" aria-label="Red"></button>
+        <button style="background:#178a4c" aria-pressed="false" data-c="#178a4c" aria-label="Green"></button>
+        <button style="background:#111214" aria-pressed="false" data-c="#111214" aria-label="Black"></button>
+        <button style="background:#7a3fd1" aria-pressed="false" data-c="#7a3fd1" aria-label="Purple"></button>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section id="features">
-  <p class="eyebrow">For learners</p>
-  <h2>Booking that runs itself</h2>
-  <div class="grid three"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><h3>Book online</h3><p>Real free times, 24/7</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><h3>Packages</h3><p>Bundles and lesson credit</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h13l-3-3M20 17H7l3 3"/></svg><h3>Self-service</h3><p>Reschedule or cancel</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><h3>Reminders</h3><p>Email the day before</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l4 4v14H7z"/><path d="M11 11h6M11 15h6"/></svg><h3>Logbook</h3><p>Hours, receipts, history</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/></svg><h3>Auto or manual</h3><p>Learners choose the car</p></div></div>
-</section>
+  <section id="included">
+    <h2>What's included</h2>
+    <p class="intro" style="margin-bottom:2.5rem">The same for every school.</p>
+    <div class="specs">
+      <div><h3>For learners</h3><ul><li><b>Online booking</b><span>Only times that are genuinely free</span></li><li><b>Lesson packages</b><span>Bundles and credit for later</span></li><li><b>Automatic or manual</b><span>Learners pick the car</span></li><li><b>Reschedule and cancel</b><span>Themselves, within your rules</span></li><li><b>Reminders</b><span>An email the day before</span></li><li><b>Logbook</b><span>Hours, receipts and history</span></li></ul></div>
+      <div><h3>For you</h3><ul><li><b>Availability</b><span>Hours, days off, travel buffers</span></li><li><b>Phone bookings</b><span>Book a learner in seconds</span></li><li><b>Your rules</b><span>Notice, cancellations, fees</span></li><li><b>Learners</b><span>Details, credit, lessons</span></li><li><b>Insights</b><span>What each instructor brings in</span></li><li><b>Staff access</b><span>Owners and instructors</span></li></ul></div>
+    </div>
+  </section>
 
-<section>
-  <p class="eyebrow">For you</p>
-  <h2>Everything to run the school</h2>
-  <div class="grid three"><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3>Availability</h3><p>Hours, days off, buffers</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><h3>Phone bookings</h3><p>Book for a learner in seconds</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg><h3>Your rules</h3><p>Notice, cancellations, fees</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg><h3>Learners</h3><p>Details, credit, lessons</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><h3>Insights</h3><p>How the business is going</p></div><div class="card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h3>Staff access</h3><p>Owners and instructors</p></div></div>
-</section>
+  <section class="split app">
+    <div>
+      <h2>Your day, from the driver's seat.</h2>
+      <ul class="plain">
+        <li>Today's lessons at a glance</li>
+        <li>Tap to call or navigate to pick-up</li>
+        <li>Mark done or no-show</li>
+        <li>The same on the web</li>
+      </ul>
+    </div>
+    <img class="phone" src="/static/3-lesson.jpg" alt="Kerbway app showing a lesson with the pick-up address">
+  </section>
 
-<section class="split app">
-  <div>
-    <p class="eyebrow">In the car</p>
-    <h2>Your day, on your phone</h2>
-    <ul class="ticks">
-      <li>Today's lessons at a glance</li>
-      <li>Tap to call or navigate</li>
-      <li>Mark done or no-show</li>
-      <li>Same on the web</li>
-    </ul>
-  </div>
-  <img src="/static/4-learners.jpg" alt="Kerbway app: learners list">
-</section>
+  <section class="cta">
+    <h2>See it with your school's name on it.</h2>
+    <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
+  </section>
 
-<section class="cta">
-  <h2>See it with your school's name on it</h2>
-  <p>A quick walkthrough. No obligation.</p>
-  <a class="btn" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Get in touch</a>
-</section>
-
-<footer>
-  <span>© Kerbway</span>
-  <a href="/support">Support</a>
-  <a href="/privacy">Privacy</a>
-  <a href="mailto:support@kerbway.app">support@kerbway.app</a>
-</footer>
+  <footer>
+    <span class="brand" style="font-size:1rem"><span class="mark" style="width:1.4rem;height:1.4rem;font-size:.85rem">K</span>Kerbway</span>
+    <a href="/support">Support</a>
+    <a href="/privacy">Privacy</a>
+    <a href="mailto:support@kerbway.app">support@kerbway.app</a>
+  </footer>
 </div>
 <script>
   document.querySelectorAll('.swatches button').forEach(function (b) {
