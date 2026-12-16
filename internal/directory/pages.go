@@ -27,6 +27,11 @@ const pageShell = `<!DOCTYPE html>
   @media (prefers-color-scheme: dark) { a { color: #fbbf24; } }
   footer { margin-top: 4rem; font-size: 0.9rem; opacity: 0.7; }
   code { font-size: 0.9em; }
+  .lead { font-size: 1.2rem; }
+  li { margin: 0.35rem 0; }
+  .button { display: inline-block; padding: 0.7rem 1.2rem; border-radius: 0.5rem;
+    background: #b45309; color: #fff; text-decoration: none; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .button { background: #fbbf24; color: #111; } }
 </style>
 </head>
 <body>
@@ -55,18 +60,87 @@ func replace(s, old, new string) string {
 
 var indexHTML = build("Kerbway", `
 <h1>Kerbway</h1>
-<p>The staff app for driving schools. Today's lessons, the week ahead, your
-learners, and what happened in a lesson once it is over — on the phone that
-is already in the car with you.</p>
+<p class="lead">Everything a driving school runs on, in one place: a website
+with online booking for your learners, and a web app and iPhone app for you
+and your instructors.</p>
 
-<h2>Who it is for</h2>
-<p>Instructors and owners at a driving school that already runs Kerbway's
-booking system. It is not a learner app, and there is no public sign-up:
-your school creates your account, and you sign in with your work email.</p>
+<p>Every school gets the same complete system. What changes is the shop
+window: your name, your logo, your colours, your photos and your words.</p>
 
-<h2>Getting it</h2>
-<p>Kerbway for iPhone is on the App Store. If your school does not use
-Kerbway yet, <a href="/support">get in touch</a>.</p>
+<p><a class="button" href="mailto:support@kerbway.app?subject=Kerbway%20for%20my%20driving%20school">Talk to us about your school</a></p>
+
+<h2>Your website, your way</h2>
+<p>A fast, mobile-friendly website on your own domain, written and laid out
+for your school. You choose what it says and how it looks; the booking
+system underneath is the same one every Kerbway school uses.</p>
+<ul>
+  <li>Home page, lessons and packages, instructors, reviews, the suburbs you
+      cover, videos, contact form, terms and privacy</li>
+  <li>Your branding, photos, opening hours and testimonials</li>
+  <li>Built for search: proper page titles, a sitemap and Google-friendly
+      structure, so learners nearby can find you</li>
+  <li>Optional analytics, only after the visitor agrees to it</li>
+</ul>
+
+<h2>Online booking for learners</h2>
+<ul>
+  <li>Learners pick a lesson, an instructor, automatic or manual, and a
+      time that is genuinely free, then pay online</li>
+  <li>Card, Apple Pay and Google Pay through Stripe, paid straight to your
+      own Stripe account</li>
+  <li>Lesson packages and bundles, with credit that learners spend on future
+      lessons</li>
+  <li>Book as a guest or with an account; sign in with email or Google</li>
+  <li>Learners reschedule or cancel themselves, within the rules you set</li>
+  <li>A waitlist for days that are full</li>
+  <li>Receipts, booking history and logbook hours in their account</li>
+  <li>Email confirmations and a reminder the day before every lesson</li>
+</ul>
+
+<h2>Running the school</h2>
+<ul>
+  <li><strong>Dashboard</strong>: today's lessons, the week ahead and what
+      needs attention</li>
+  <li><strong>Diary and availability</strong>: each instructor's weekly hours,
+      extra days, days off and travel buffer between lessons</li>
+  <li><strong>Calendar sync</strong>: lessons appear in Google, Apple or
+      Outlook calendars, and busy times from a personal calendar block
+      bookings automatically</li>
+  <li><strong>Bookings</strong>: book a lesson for a learner over the phone,
+      add notes, mark lessons done or as a no-show, and refund when needed</li>
+  <li><strong>Your rules</strong>: notice periods, how far ahead learners can
+      book, cancellation fees and tiers, and your time zone</li>
+  <li><strong>Lessons and prices</strong>: edit your lesson types, durations,
+      packages and prices yourself</li>
+  <li><strong>Learners</strong>: contact details, credit balances, lessons taken
+      and lessons coming up</li>
+  <li><strong>Staff</strong>: add instructors, choose who is an owner, and
+      remove access when someone leaves</li>
+  <li><strong>Insights</strong>: the handful of figures that tell you how
+      the business is going, including what each instructor brings in</li>
+  <li><strong>Activity log</strong>: who changed what, and when</li>
+</ul>
+
+<h2>Web app and iPhone app</h2>
+<p>Owners and instructors can do their work from any browser, or from the
+Kerbway iPhone app: today's lessons, the week ahead, learner details with
+one tap to call or open the pick-up address in Maps, and recording what
+happened in each lesson. The app is for school staff, not learners, and your
+school creates each account.</p>
+
+<h2>Looked after for you</h2>
+<ul>
+  <li>Hosting, security updates and your domain's certificate are handled
+      for you</li>
+  <li>Each school runs on its own separate system with its own data</li>
+  <li>New features reach every school, without anyone having to do
+      anything</li>
+</ul>
+
+<h2>Get started</h2>
+<p>Tell us about your school and we will show you around. Email
+<a href="mailto:support@kerbway.app">support@kerbway.app</a>.</p>
+<p>Already a Kerbway school and need help? See <a href="/support">Support</a>.</p>
 `)
 
 var supportHTML = build("Support", `
